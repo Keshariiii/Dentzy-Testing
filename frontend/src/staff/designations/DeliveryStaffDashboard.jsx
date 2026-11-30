@@ -13,6 +13,7 @@ import { DentzyCard, DentzyCaseChip, DentzyStatusPill } from '../../components/c
 import DentzySearchBar from '../../components/common/DentzySearchBar';
 import PortalNavbar from '../../components/common/PortalNavbar';
 import PortalSidebar from '../../components/common/PortalSidebar';
+import PortalPageFooter from '../../components/common/PortalPageFooter';
 import { parseTeeth } from '../../utils/teeth';
 import { formatDate, formatDoctorName } from '../../utils/format';
 import '../StaffDashboard.css';
@@ -586,6 +587,8 @@ export default function DeliveryStaffDashboard() {
         }}
         layoutId="delivery-bottom-nav"
       />
+
+      <PortalPageFooter />
     </div>
   );
 }

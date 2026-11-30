@@ -32,6 +32,7 @@ import { DentzyDataTable } from './common/DentzyChartTable';
 import DentzySearchBar from './common/DentzySearchBar';
 import PortalNavbar from './common/PortalNavbar';
 import PortalSidebar from './common/PortalSidebar';
+import PortalPageFooter from './common/PortalPageFooter';
 import {
   RecentOrdersSkeleton,
   PipelineCardSkeleton,
@@ -529,6 +530,8 @@ const DentistDashboard = () => {
         onClose={() => setSelectedPayment(null)}
         isAdmin={false}
       />
+
+      <PortalPageFooter />
     </div>
   );
 };

@@ -171,48 +171,12 @@ export function resolvePortalContext({
 }
 
 /**
- * Returns POV-specific footer navigation links for PortalStatusPage.
+ * Returns footer navigation links for PortalStatusPage (error/404 pages).
+ * Ponytail: flat — same 2 links for every portal POV.
  */
-export function getPortalFooterLinks(portal) {
-  if (portal?.pov === 'dentist' && !portal.isGuest) {
-    return [
-      { label: 'Dashboard', href: '/dashboard' },
-      { label: 'My Orders', href: '/dashboard?tab=orders' },
-      { label: 'Invoices', href: '/dashboard?tab=payments' },
-      { label: 'Lab Support', href: LAB_SUPPORT_PHONE_HREF, external: true },
-      { label: 'support@dentzy.in', href: LAB_SUPPORT_EMAIL_HREF, external: true },
-    ];
-  }
-
-  if (portal?.pov === 'lab') {
-    if (portal.isGuest) {
-      return [
-        { label: 'Home', href: '/' },
-        { label: 'Staff Login', href: '/login?role=staff' },
-        { label: 'Admin Login', href: '/login?role=admin' },
-      ];
-    }
-
-    if (portal.labScope === 'admin' || portal.labScope === 'executive') {
-      return [
-        { label: 'Lab Dashboard', href: portal.backHref },
-        { label: 'Payments & Billing', href: portal.paymentsHref },
-        { label: 'Staff Portal', href: '/staff/dashboard' },
-        { label: 'Home', href: '/' },
-      ];
-    }
-
-    return [
-      { label: 'Staff Dashboard', href: portal.backHref },
-      { label: 'Home', href: '/' },
-    ];
-  }
-
+export function getPortalFooterLinks(_portal) {
   return [
     { label: 'Home', href: '/' },
-    { label: 'Dentist Login', href: '/login' },
-    { label: 'Lab Login', href: '/login?role=staff' },
-    { label: 'Lab Support', href: LAB_SUPPORT_PHONE_HREF, external: true },
     { label: 'support@dentzy.in', href: LAB_SUPPORT_EMAIL_HREF, external: true },
   ];
 }
