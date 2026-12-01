@@ -21,6 +21,8 @@ import MobileHeader from '../../components/mobile/MobileHeader';
 import { TwentyFirstBottomNav } from '../../components/ui/twentyfirst-bottom-nav';
 import OrderDetailModal from '../../components/OrderDetailModal';
 import PaymentDetailModal from '../../components/PaymentDetailModal';
+import ConfirmDialog from '../../components/ConfirmDialog';
+import PrintableInvoice from '../../components/common/PrintableInvoice';
 import useDashboardUrlState from '../../hooks/useDashboardUrlState';
 import EmptyState from '../../components/common/EmptyState';
 import { formatINR, formatDate, formatDoctorName } from '../../utils/format';
@@ -96,6 +98,8 @@ const MobileDashboard = () => {
   const [error,       setError]       = useState(null);
   const [selectedOrder, setSelectedOrder]     = useState(null);
   const [selectedPayment, setSelectedPayment] = useState(null);
+  const [statementModal, setStatementModal]   = useState(null);
+  const [confirmLogout, setConfirmLogout]     = useState(false);
   const currentMonthISO = new Date().toISOString().slice(0, 7);
   const [unpaidMonthFilter, setUnpaidMonthFilter] = useState(currentMonthISO);
   // Notice bar state
@@ -197,7 +201,18 @@ const MobileDashboard = () => {
     return () => window.removeEventListener('focus', onFocus);
   }, [user]);
 
-  const handleLogout = () => { logout(); router.push('/login'); };
+  const openStatementModal = useCallback(async (apiUrl, fallbackPath) => {
+    try {
+      const res = await authFetch(apiUrl);
+      if (res.ok) {
+        setStatementModal(await res.json());
+        return;
+      }
+    } catch {}
+    openInvoiceWindow(fallbackPath);
+  }, [authFetch]);
+
+  const handleLogout = () => setConfirmLogout(true);
 
   /* ============================================================
      OVERVIEW TAB
@@ -520,8 +535,9 @@ const MobileDashboard = () => {
             monthFilter={unpaidMonthFilter}
             onMonthChange={setUnpaidMonthFilter}
             onDownloadPendingBill={(month) => {
-              const url = month ? `/invoice?unpaid=true&month=${encodeURIComponent(month)}` : '/invoice?unpaid=true';
-              openInvoiceWindow(url);
+              const query = month ? `?month=${encodeURIComponent(month)}` : '';
+              const fallback = month ? `/invoice?unpaid=true&month=${encodeURIComponent(month)}` : '/invoice?unpaid=true';
+              openStatementModal(`/api/payments/unpaid-statement${query}`, fallback);
             }}
             variant="mobile"
           />
@@ -569,7 +585,12 @@ const MobileDashboard = () => {
                   </div>
                   <button
                     type="button"
-                    onClick={() => openInvoiceWindow(`/invoice?batchId=${encodeURIComponent(bg.batchId)}`)}
+                    onClick={() =>
+                      openStatementModal(
+                        `/api/payments/batch/${encodeURIComponent(bg.batchId)}`,
+                        `/invoice?batchId=${encodeURIComponent(bg.batchId)}`
+                      )
+                    }
                     style={{
                       width: '100%',
                       background: '#ffffff',
@@ -743,18 +764,46 @@ const MobileDashboard = () => {
       />
 
       {/* Order Detail Modal */}
-      <OrderDetailModal
-        order={selectedOrder}
-        onClose={() => setSelectedOrder(null)}
-        isAdmin={false}
-      />
+      {selectedOrder && (
+        <OrderDetailModal
+          order={selectedOrder}
+          onClose={() => setSelectedOrder(null)}
+          isAdmin={false}
+        />
+      )}
 
       {/* Payment Detail Modal */}
-      <PaymentDetailModal
-        payment={selectedPayment}
-        onClose={() => setSelectedPayment(null)}
-        isAdmin={false}
+      {selectedPayment && (
+        <PaymentDetailModal
+          payment={selectedPayment}
+          onClose={() => setSelectedPayment(null)}
+          isAdmin={false}
+        />
+      )}
+
+      {/* Logout Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={confirmLogout}
+        title="Sign Out?"
+        message="Are you sure you want to sign out of your Dentzy portal?"
+        confirmText="Sign Out"
+        cancelText="Cancel"
+        type="warning"
+        onConfirm={() => {
+          setConfirmLogout(false);
+          logout();
+          router.push('/login');
+        }}
+        onCancel={() => setConfirmLogout(false)}
       />
+
+      {/* Consolidated Batch / Pending Statement Modal */}
+      {statementModal && (
+        <PrintableInvoice
+          statement={statementModal}
+          onClose={() => setStatementModal(null)}
+        />
+      )}
     </div>
   );
 };
