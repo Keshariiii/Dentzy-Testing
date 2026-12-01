@@ -3,11 +3,13 @@ import { validate } from '../middleware/validate.js';
 import { verifyUser } from '../middleware/auth.js';
 import { registerSchema, loginSchema, googleAuthSchema, sendOtpSchema, verifyOtpSchema, resetPasswordWithOtpSchema, updateProfileSchema, changePasswordSchema, deleteAccountSchema, verifyRegisterOtpSchema, resendRegisterOtpSchema } from '../validators/auth.js';
 import { hashPassword, comparePassword, signJWT, passwordVersion, createOtpToken, verifyOtpToken, createResetToken, verifyResetToken, verifyJWTRaw, verifyJWT, generateSecureOtp } from '../utils/crypto.js';
-import { sendOtpEmail, sendNewUserAdminAlert, sendRegistrationPendingEmail, sendRegistrationOtpEmail } from '../utils/email.js';
+import { sendOtpEmail, sendNewUserAdminAlert, sendRegistrationPendingEmail, sendRegistrationOtpEmail, sendUnregisteredLoginAdminAlert } from '../utils/email.js';
 import { newId, now } from '../utils/id.js';
 import logger, { auditLog } from '../utils/logger.js';
 import { checkRateLimit, getClientIP, recordRateLimitAttempt, clearRateLimit, revokeToken } from '../utils/rateLimit.js';
 import { cookieHeader, clearCookieHeader, extractToken } from '../utils/cookies.js';
+import { verifyGoogleIdToken, consumeGoogleCredential } from '../utils/googleAuth.js';
+import { safeWait } from '../utils/worker.js';
 
 const auth = new Hono();
 
@@ -254,32 +256,41 @@ auth.post('/login', validate(loginSchema), async (c) => {
 // POST /api/auth/google — Verify Google ID token and log in or register user
 auth.post('/google', validate(googleAuthSchema), async (c) => {
   const { credential, mode = 'login' } = c.get('body');
-
-  const expectedClientId = c.env.GOOGLE_CLIENT_ID;
-  if (!expectedClientId) {
-    logger.error('GOOGLE_CLIENT_ID is not configured');
-    return c.json({ message: 'Google authentication is not configured.' }, 500);
-  }
+  const ip = getClientIP(c);
+  const ipRlKey = `dentist-google-ip:${ip}`;
 
   try {
-    const googleRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
-    if (!googleRes.ok) {
-      return c.json({ message: 'Invalid Google credential. Please try again.' }, 401);
+    if (c.env.DB) {
+      const ipRl = await checkRateLimit(c.env.DB, ipRlKey, { windowMs: 15 * 60 * 1000, max: 10, recordOnCheck: false });
+      if (!ipRl.allowed) {
+        c.header('Retry-After', String(ipRl.retryAfterSecs));
+        return c.json({
+          message: `Too many Google sign-in attempts. Please try again in ${Math.ceil(ipRl.retryAfterSecs / 60)} minute(s).`,
+          retryAfter: ipRl.retryAfterSecs,
+        }, 429);
+      }
     }
 
-    const payload = await googleRes.json();
-    const { email, email_verified, name } = payload;
-
-    if (!email || (email_verified !== 'true' && email_verified !== true)) {
-      return c.json({ message: 'Google account email is not verified.' }, 400);
+    const gRes = await verifyGoogleIdToken(credential, c.env);
+    if (!gRes.ok) {
+      if (gRes.status !== 500 && c.env.DB) {
+        await recordRateLimitAttempt(c.env.DB, ipRlKey);
+      }
+      return c.json({ message: gRes.message }, gRes.status);
     }
 
-    if (payload.aud !== expectedClientId) {
-      logger.warn('Google aud mismatch', { aud: payload.aud, expected: expectedClientId });
-      return c.json({ message: 'Google authentication failed: audience mismatch.' }, 401);
+    const normalizedEmail = gRes.user.email;
+    const emailRlKey = `dentist-google-email:${normalizedEmail}`;
+    if (c.env.DB) {
+      const emailRl = await checkRateLimit(c.env.DB, emailRlKey, { windowMs: 15 * 60 * 1000, max: 5, recordOnCheck: false });
+      if (!emailRl.allowed) {
+        c.header('Retry-After', String(emailRl.retryAfterSecs));
+        return c.json({
+          message: `Too many Google sign-in attempts for this email. Please try again in ${Math.ceil(emailRl.retryAfterSecs / 60)} minute(s).`,
+          retryAfter: emailRl.retryAfterSecs,
+        }, 429);
+      }
     }
-
-    const normalizedEmail = email.trim().toLowerCase();
 
     // Check if user already exists
     const user = await c.env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(normalizedEmail).first();
@@ -295,13 +306,40 @@ auth.post('/google', validate(googleAuthSchema), async (c) => {
         return c.json({ message: 'Your registration request was not approved. Please contact support.', status: 'rejected' }, 403);
       }
 
+      const fresh = await consumeGoogleCredential(c.env.DB, gRes.user.tokenHash, gRes.user.expMs);
+      if (!fresh) {
+        return c.json({ message: 'Google login session already used. Please sign in again.' }, 401);
+      }
+
+      await Promise.all([
+        clearRateLimit(c.env.DB, ipRlKey),
+        clearRateLimit(c.env.DB, emailRlKey),
+      ]);
+
       const token = await signJWT({ id: user.id, pv: passwordVersion(user.password) }, c.env.JWT_SECRET, '30d');
       auditLog('USER_LOGIN_GOOGLE', { userId: user.id, email: user.email });
       c.header('Set-Cookie', cookieHeader('dentzy_jwt', token, 30 * 24 * 60 * 60 * 1000, c.env));
+      c.header('Set-Cookie', clearCookieHeader('dentzy_staff_jwt', c.env), { append: true });
+      c.header('Set-Cookie', clearCookieHeader('dentzy_admin_jwt', c.env), { append: true });
       return c.json({ user: safeUserObj(user) });
     }
 
     if (mode === 'login') {
+      await Promise.all([
+        recordRateLimitAttempt(c.env.DB, ipRlKey),
+        recordRateLimitAttempt(c.env.DB, emailRlKey),
+      ]);
+      auditLog('USER_GOOGLE_LOGIN_UNREGISTERED', { email: normalizedEmail, ip });
+      safeWait(c, sendUnregisteredLoginAdminAlert({
+        env: c.env,
+        db: c.env.DB,
+        portal: 'Dentist Portal',
+        email: normalizedEmail,
+        name: gRes.user.name,
+        ip,
+        userAgent: c.req.header('user-agent') || '',
+        reason: 'Unregistered Google account attempted Dentist Portal sign-in',
+      }));
       return c.json({ error: 'ACCOUNT_NOT_REGISTERED', message: 'No Dentzy account is registered with this Google address. Please sign up on the Register page first.', action: 'REGISTER' }, 404);
     }
 
@@ -310,7 +348,7 @@ auth.post('/google', validate(googleAuthSchema), async (c) => {
     const ts = now();
     const randomPassword = Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16)).join('');
     const hashed = await hashPassword(randomPassword);
-    const userName = name || 'Dentist';
+    const userName = gRes.user.name || 'Dentist';
 
     await c.env.DB.prepare(
       'INSERT INTO users (id, name, email, password, status, adminNote, dob, phone, clinicName, address, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'

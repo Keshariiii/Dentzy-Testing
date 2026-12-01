@@ -351,15 +351,19 @@ describe('Staff Role-Based Flows, Profile Lock, Department Isolation & Delivery 
                 return { results: [] };
               },
               run: async () => {
-                // UPDATE staff SET displayName = ?, email = ?, phone = ?, dob = ?, updatedAt = ? WHERE id = ?
+                // UPDATE staff SET displayName = ?, phone = ?, dob = ?, updatedAt = ? WHERE id = ?
                 if (query.includes('UPDATE staff SET displayName = ?')) {
-                  const [displayName, email, phone, dob, ts, id] = args;
+                  const hasEmail = query.includes('email = ?');
+                  const [displayName, phone, dob, ts, id] = hasEmail
+                    ? [args[0], args[2], args[3], args[4], args[5]]
+                    : args;
+                  const email = hasEmail ? args[1] : undefined;
                   const s = staffTable.get(id);
                   if (s) {
                     staffTable.set(id, {
                       ...s,
                       displayName: displayName || s.displayName,
-                      email: email || s.email,
+                      email: email !== undefined ? (email || s.email) : s.email,
                       phone: phone || s.phone,
                       dob: dob || s.dob,
                       updatedAt: ts,
@@ -597,7 +601,7 @@ describe('Staff Role-Based Flows, Profile Lock, Department Isolation & Delivery 
         },
         body: JSON.stringify({
           displayName: 'Jane Updated',
-          email: 'jane.new@dentzy.in',
+          email: 'jane.ceramic@dentzy.in',
           phone: '9999988888',
           dob: '1992-04-01',
           // Malicious / illegal tamper attempts:
@@ -611,7 +615,7 @@ describe('Staff Role-Based Flows, Profile Lock, Department Isolation & Delivery 
       assert.equal(res.status, 200);
       const data = await res.json();
       assert.equal(data.staff.displayName, 'Jane Updated');
-      assert.equal(data.staff.email, 'jane.new@dentzy.in');
+      assert.equal(data.staff.email, 'jane.ceramic@dentzy.in');
       assert.equal(data.staff.phone, '9999988888');
       assert.equal(data.staff.dob, '1992-04-01');
 
@@ -627,6 +631,47 @@ describe('Staff Role-Based Flows, Profile Lock, Department Isolation & Delivery 
       assert.equal(dbStaff.employeeId, '101');
       assert.equal(dbStaff.designation, 'Ceramic');
       assert.equal(dbStaff.status, 'active');
+      assert.equal(dbStaff.email, 'jane.ceramic@dentzy.in');
+
+      // Unverified email change via PUT /api/staff/profile must be rejected with 400 EMAIL_CHANGE_REQUIRES_OTP
+      const changeRes = await app.request('/api/staff/profile', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: `dentzy_staff_jwt=${token}`,
+        },
+        body: JSON.stringify({
+          displayName: 'Jane Updated',
+          email: 'jane.new@dentzy.in',
+          phone: '9999988888',
+          dob: '1992-04-01',
+        }),
+      }, mockEnv);
+
+      assert.equal(changeRes.status, 400);
+      const changeData = await changeRes.json();
+      assert.equal(changeData.code, 'EMAIL_CHANGE_REQUIRES_OTP');
+      assert.equal(staffTable.get('staff-ceramic-1').email, 'jane.ceramic@dentzy.in');
+
+      // Omitting email preserves existing email and updates profile fields
+      const omitRes = await app.request('/api/staff/profile', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: `dentzy_staff_jwt=${token}`,
+        },
+        body: JSON.stringify({
+          displayName: 'Jane Omitted Email',
+          phone: '9999988887',
+          dob: '1992-04-02',
+        }),
+      }, mockEnv);
+
+      assert.equal(omitRes.status, 200);
+      const omitData = await omitRes.json();
+      assert.equal(omitData.staff.displayName, 'Jane Omitted Email');
+      assert.equal(omitData.staff.email, 'jane.ceramic@dentzy.in');
+      assert.equal(staffTable.get('staff-ceramic-1').email, 'jane.ceramic@dentzy.in');
     });
   });
 

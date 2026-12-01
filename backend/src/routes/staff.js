@@ -3,7 +3,10 @@ import { validate } from '../middleware/validate.js';
 import { verifyStaff } from '../middleware/auth.js';
 import {
   staffLoginSchema,
+  staffGoogleAuthSchema,
   staffProfileSchema,
+  staffEmailOtpSchema,
+  staffVerifyEmailSchema,
   staffUpdateOrderSchema,
   staffPaymentUpdateSchema,
   staffDeliveryStatusSchema,
@@ -15,16 +18,31 @@ import {
   inventoryCreateSchema,
   inventoryUpdateSchema,
 } from '../validators/admin.js';
-import { comparePassword, hashPassword, signJWT, verifyJWT, passwordVersion } from '../utils/crypto.js';
+import { comparePassword, hashPassword, signJWT, verifyJWT, passwordVersion, createOtpToken, verifyOtpToken, generateSecureOtp } from '../utils/crypto.js';
 import { newId, now } from '../utils/id.js';
 import logger, { auditLog } from '../utils/logger.js';
 import { checkRateLimit, getClientIP, recordRateLimitAttempt, clearRateLimit, revokeToken } from '../utils/rateLimit.js';
 import { calculateOrderAmount } from '../utils/pricing.js';
-import { normalizeDesignation, inferDepartment, isProductionRole, PRODUCTION_ROLES } from '../utils/roles.js';
+import { normalizeDesignation, inferDepartment, isProductionRole, isExecutiveRole, PRODUCTION_ROLES } from '../utils/roles.js';
 import { cookieHeader, clearCookieHeader, extractToken } from '../utils/cookies.js';
 import { safeWait } from '../utils/worker.js';
+import { verifyGoogleIdToken, consumeGoogleCredential } from '../utils/googleAuth.js';
+import { sendUnregisteredLoginAdminAlert, sendStaffEmailVerificationOtp, sendStaffEmailChangedNotice } from '../utils/email.js';
 
 const staff = new Hono();
+
+const formatStaffProfile = (row) => ({
+  id: row.id,
+  username: row.username,
+  displayName: row.displayName,
+  designation: row.designation,
+  employeeId: row.employeeId || '',
+  email: row.email || '',
+  phone: row.phone || '',
+  dob: row.dob || '',
+  status: row.status,
+  role: 'staff',
+});
 
 const requireStaffRoles = (allowedRoles) => async (c, next) => {
   const staffMember = c.get('staff');
@@ -81,20 +99,181 @@ staff.post('/login', validate(staffLoginSchema), async (c) => {
 
   auditLog('STAFF_LOGIN', { username: row.username });
   c.header('Set-Cookie', cookieHeader('dentzy_staff_jwt', token, 30 * 24 * 60 * 60 * 1000, c.env));
-  return c.json({
-    staff: {
-      id: row.id,
-      username: row.username,
-      displayName: row.displayName,
-      designation: row.designation,
-      employeeId: row.employeeId || '',
-      email: row.email || '',
-      phone: row.phone || '',
-      dob: row.dob || '',
-      status: row.status,
-      role: 'staff',
-    },
-  });
+  return c.json({ staff: formatStaffProfile(row) });
+});
+
+// POST /api/staff/google
+staff.post('/google', validate(staffGoogleAuthSchema), async (c) => {
+  if (!c.env.STAFF_JWT_SECRET) {
+    logger.error('STAFF_JWT_SECRET is not configured');
+    return c.json({ message: 'Staff authentication is not configured.' }, 500);
+  }
+
+  const { credential } = c.get('body');
+  const ip = getClientIP(c);
+  const userAgent = c.req.header('user-agent') || '';
+  const windowMs = 15 * 60 * 1000;
+  const ipRlKey = `staff-google-ip:${ip}`;
+
+  try {
+    const ipRl = await checkRateLimit(c.env.DB, ipRlKey, { windowMs, max: 10, recordOnCheck: false });
+    if (!ipRl.allowed) {
+      c.header('Retry-After', String(ipRl.retryAfterSecs));
+      return c.json({
+        message: `Too many sign-in attempts. Please try again in ${Math.ceil(ipRl.retryAfterSecs / 60)} minute(s).`,
+        retryAfter: ipRl.retryAfterSecs,
+      }, 429);
+    }
+
+    const verified = await verifyGoogleIdToken(credential, c.env, { requireSub: true });
+    if (!verified.ok) {
+      if (verified.status !== 500) {
+        await recordRateLimitAttempt(c.env.DB, ipRlKey);
+      }
+      return c.json({ message: verified.message }, verified.status);
+    }
+
+    const googleUser = verified.user;
+    const emailRlKey = `staff-google-email:${googleUser.email}`;
+    const emailRl = await checkRateLimit(c.env.DB, emailRlKey, { windowMs, max: 5, recordOnCheck: false });
+    if (!emailRl.allowed) {
+      c.header('Retry-After', String(emailRl.retryAfterSecs));
+      return c.json({
+        message: `Too many sign-in attempts for this account. Please try again in ${Math.ceil(emailRl.retryAfterSecs / 60)} minute(s).`,
+        retryAfter: emailRl.retryAfterSecs,
+      }, 429);
+    }
+
+    const denyWithAlert = async ({ status, error, message, auditAction, auditMeta = {}, reason, extraNote = '' }) => {
+      await Promise.all([
+        recordRateLimitAttempt(c.env.DB, ipRlKey),
+        recordRateLimitAttempt(c.env.DB, emailRlKey),
+      ]);
+      auditLog(auditAction, { email: googleUser.email, ip, ...auditMeta });
+      safeWait(c, sendUnregisteredLoginAdminAlert({
+        env: c.env,
+        db: c.env.DB,
+        portal: 'Staff Portal',
+        email: googleUser.email,
+        name: googleUser.name,
+        ip,
+        userAgent,
+        reason,
+        extraNote,
+      }));
+      return c.json({ error, message }, status);
+    };
+
+    const res = await c.env.DB.prepare(
+      'SELECT * FROM staff WHERE LOWER(TRIM(email)) = ? LIMIT 2'
+    ).bind(googleUser.email).all();
+    const rows = res?.results || [];
+
+    if (rows.length === 0) {
+      const dentistRow = await c.env.DB.prepare(
+        'SELECT id, status FROM users WHERE email = ?'
+      ).bind(googleUser.email).first();
+      return denyWithAlert({
+        status: 403,
+        error: 'STAFF_NOT_REGISTERED',
+        message: 'Access denied. This Google account is not registered as Dentzy lab staff. Contact your administrator.',
+        auditAction: 'STAFF_GOOGLE_LOGIN_UNREGISTERED',
+        reason: 'Unregistered Google account attempted Staff Portal sign-in',
+        extraNote: dentistRow
+          ? `Note: Email matches a registered Dentist clinic account (status: ${dentistRow.status || 'unknown'}).`
+          : '',
+      });
+    }
+
+    if (rows.length > 1) {
+      return denyWithAlert({
+        status: 409,
+        error: 'STAFF_EMAIL_CONFLICT',
+        message: 'Account email configuration conflict. Please contact your administrator.',
+        auditAction: 'STAFF_GOOGLE_LOGIN_AMBIGUOUS_EMAIL',
+        auditMeta: { count: rows.length },
+        reason: 'Duplicate staff email conflict blocked Google sign-in',
+      });
+    }
+
+    const row = rows[0];
+
+    if (isExecutiveRole(row.designation)) {
+      return denyWithAlert({
+        status: 403,
+        error: 'EXECUTIVE_PASSWORD_ONLY',
+        message: 'Executive accounts (CEO / CTO) must sign in using username and password.',
+        auditAction: 'STAFF_GOOGLE_LOGIN_EXECUTIVE_BLOCKED',
+        auditMeta: { staffId: row.id, username: row.username, designation: row.designation },
+        reason: `Executive account (${row.designation}) attempted Staff Google Sign-In (password-only policy)`,
+      });
+    }
+
+    if (row.status !== 'active') {
+      return denyWithAlert({
+        status: 403,
+        error: 'STAFF_INACTIVE',
+        message: 'Your staff account is inactive. Please contact your administrator.',
+        auditAction: 'STAFF_GOOGLE_LOGIN_INACTIVE',
+        auditMeta: { staffId: row.id, username: row.username },
+        reason: `Inactive/archived staff (@${row.username}) attempted Staff Google Sign-In`,
+      });
+    }
+
+    const subMismatchArgs = {
+      status: 403,
+      error: 'GOOGLE_ACCOUNT_MISMATCH',
+      message: 'This email is linked to a different Google account. Contact your administrator.',
+      auditAction: 'STAFF_GOOGLE_SUB_MISMATCH',
+      auditMeta: { staffId: row.id },
+      reason: 'Google account identity (sub) mismatch against pinned staff record',
+    };
+
+    const existingSub = (row.google_sub || '').trim();
+    if (existingSub && existingSub !== googleUser.sub) {
+      return denyWithAlert(subMismatchArgs);
+    }
+
+    if (!existingSub) {
+      const { meta } = await c.env.DB.prepare(
+        "UPDATE staff SET google_sub = ?, updatedAt = ? WHERE id = ? AND (google_sub = '' OR google_sub IS NULL)"
+      ).bind(googleUser.sub, now(), row.id).run();
+      if (!meta?.changes) {
+        const refreshed = await c.env.DB.prepare(
+          'SELECT google_sub FROM staff WHERE id = ?'
+        ).bind(row.id).first();
+        if ((refreshed?.google_sub || '').trim() !== googleUser.sub) {
+          return denyWithAlert(subMismatchArgs);
+        }
+      }
+    }
+
+    const fresh = await consumeGoogleCredential(c.env.DB, googleUser.tokenHash, googleUser.expMs);
+    if (!fresh) {
+      return c.json({ message: 'Google login session already used. Please sign in again.' }, 401);
+    }
+
+    await Promise.all([
+      clearRateLimit(c.env.DB, ipRlKey),
+      clearRateLimit(c.env.DB, emailRlKey),
+    ]);
+
+    const token = await signJWT(
+      { id: row.id, role: 'staff', username: row.username, pv: passwordVersion(row.password) },
+      c.env.STAFF_JWT_SECRET,
+      '30d'
+    );
+
+    c.header('Set-Cookie', cookieHeader('dentzy_staff_jwt', token, 30 * 24 * 60 * 60 * 1000, c.env));
+    c.header('Set-Cookie', clearCookieHeader('dentzy_jwt', c.env), { append: true });
+    c.header('Set-Cookie', clearCookieHeader('dentzy_admin_jwt', c.env), { append: true });
+
+    auditLog('STAFF_LOGIN_GOOGLE', { staffId: row.id, username: row.username });
+    return c.json({ staff: formatStaffProfile(row) });
+  } catch (err) {
+    logger.error('Staff Google login error', { error: err.message });
+    return c.json({ message: 'Server error during sign-in. Please try again.' }, 500);
+  }
 });
 
 // POST /api/staff/logout
@@ -208,11 +387,27 @@ staff.put('/profile', verifyStaff(), validate(staffProfileSchema), async (c) => 
   try {
     const staffId = c.get('staff').id;
     const { displayName, email, phone, dob } = c.get('body');
-    const ts = now();
 
+    const currentRow = await c.env.DB.prepare(
+      'SELECT email FROM staff WHERE id = ?'
+    ).bind(staffId).first();
+    if (!currentRow) return c.json({ message: 'Staff not found.' }, 404);
+
+    if (email !== undefined) {
+      const incomingEmail = email.trim().toLowerCase();
+      const currentEmail = (currentRow.email || '').trim().toLowerCase();
+      if (incomingEmail !== currentEmail) {
+        return c.json({
+          code: 'EMAIL_CHANGE_REQUIRES_OTP',
+          message: 'Please verify your new email address with a verification code before saving.',
+        }, 400);
+      }
+    }
+
+    const ts = now();
     const { meta } = await c.env.DB.prepare(
-      'UPDATE staff SET displayName = ?, email = ?, phone = ?, dob = ?, updatedAt = ? WHERE id = ?'
-    ).bind(displayName || '', email || '', phone || '', dob || '', ts, staffId).run();
+      'UPDATE staff SET displayName = ?, phone = ?, dob = ?, updatedAt = ? WHERE id = ?'
+    ).bind(displayName || '', phone || '', dob || '', ts, staffId).run();
 
     if (!meta.changes) return c.json({ message: 'Staff not found.' }, 404);
 
@@ -221,10 +416,160 @@ staff.put('/profile', verifyStaff(), validate(staffProfileSchema), async (c) => 
     ).bind(staffId).first();
     auditLog('STAFF_PROFILE_UPDATED', { staffId });
 
-    return c.json({ message: 'Profile updated.', staff: { ...updated, role: 'staff' } });
+    return c.json({ message: 'Profile updated.', staff: formatStaffProfile(updated) });
   } catch (err) {
     logger.error('Staff profile update error', { error: err.message });
     return c.json({ message: 'Failed to update profile.' }, 500);
+  }
+});
+
+// POST /api/staff/profile/email-otp
+staff.post('/profile/email-otp', verifyStaff(), validate(staffEmailOtpSchema), async (c) => {
+  if (!c.env.STAFF_JWT_SECRET) {
+    logger.error('STAFF_JWT_SECRET is not configured');
+    return c.json({ message: 'Staff authentication is not configured.' }, 500);
+  }
+
+  try {
+    const staffId = c.get('staff').id;
+    const { email } = c.get('body');
+    const ip = getClientIP(c);
+    const windowMs = 15 * 60 * 1000;
+
+    const [rlStaff, rlIp] = await Promise.all([
+      checkRateLimit(c.env.DB, `staff-email-otp:${staffId}`, { windowMs, max: 3 }),
+      checkRateLimit(c.env.DB, `staff-email-otp-ip:${ip}`, { windowMs, max: 10 }),
+    ]);
+    if (!rlStaff.allowed || !rlIp.allowed) {
+      const retryAfterSecs = !rlStaff.allowed ? rlStaff.retryAfterSecs : rlIp.retryAfterSecs;
+      c.header('Retry-After', String(retryAfterSecs));
+      return c.json({
+        message: 'Too many verification code requests. Please wait before trying again.',
+        retryAfter: retryAfterSecs,
+      }, 429);
+    }
+
+    const row = await c.env.DB.prepare(
+      'SELECT email, displayName, username FROM staff WHERE id = ?'
+    ).bind(staffId).first();
+    if (!row) return c.json({ message: 'Staff not found.' }, 404);
+
+    const currentEmail = (row.email || '').trim().toLowerCase();
+    if (email === currentEmail) {
+      return c.json({ message: 'This email address is already saved on your account.' }, 400);
+    }
+
+    const duplicate = await c.env.DB.prepare(
+      'SELECT id FROM staff WHERE LOWER(TRIM(email)) = ? AND id != ? LIMIT 1'
+    ).bind(email, staffId).first();
+    if (duplicate) {
+      return c.json({ message: 'This email address is already assigned to another staff member.' }, 409);
+    }
+
+    const otp = generateSecureOtp(6);
+    const otpToken = await createOtpToken(email, otp, c.env.STAFF_JWT_SECRET, `staff-email-${staffId}`);
+    const emailRes = await sendStaffEmailVerificationOtp({
+      env: c.env,
+      to: email,
+      displayName: row.displayName || row.username || 'Team Member',
+      otp,
+    });
+    if (!emailRes?.success) {
+      logger.error('Failed to send staff email verification OTP', { staffId, error: emailRes?.error });
+      return c.json({ message: 'Failed to send verification code. Please try again later.' }, 500);
+    }
+
+    auditLog('STAFF_EMAIL_OTP_SENT', { staffId, email });
+    return c.json({
+      success: true,
+      message: 'Verification code sent to your new email.',
+      otpToken,
+      expiresIn: 300,
+    });
+  } catch (err) {
+    logger.error('Staff email OTP error', { error: err.message });
+    return c.json({ message: 'Failed to send verification code.' }, 500);
+  }
+});
+
+// POST /api/staff/profile/verify-email
+staff.post('/profile/verify-email', verifyStaff(), validate(staffVerifyEmailSchema), async (c) => {
+  if (!c.env.STAFF_JWT_SECRET) {
+    logger.error('STAFF_JWT_SECRET is not configured');
+    return c.json({ message: 'Staff authentication is not configured.' }, 500);
+  }
+
+  try {
+    const staffId = c.get('staff').id;
+    const { email, otp, otpToken } = c.get('body');
+    const ip = getClientIP(c);
+    const windowMs = 15 * 60 * 1000;
+
+    const [rlStaff, rlIp] = await Promise.all([
+      checkRateLimit(c.env.DB, `staff-email-verify:${staffId}`, { windowMs, max: 5 }),
+      checkRateLimit(c.env.DB, `staff-email-verify-ip:${ip}`, { windowMs, max: 15 }),
+    ]);
+    if (!rlStaff.allowed || !rlIp.allowed) {
+      const retryAfterSecs = !rlStaff.allowed ? rlStaff.retryAfterSecs : rlIp.retryAfterSecs;
+      c.header('Retry-After', String(retryAfterSecs));
+      return c.json({
+        message: 'Too many verification attempts. Please request a new code.',
+        retryAfter: retryAfterSecs,
+      }, 429);
+    }
+
+    const otpResult = await verifyOtpToken(otpToken, email, otp, c.env.STAFF_JWT_SECRET, c.env.DB, `staff-email-${staffId}`);
+    if (!otpResult.valid) {
+      return c.json({ message: otpResult.message }, 400);
+    }
+
+    const duplicate = await c.env.DB.prepare(
+      'SELECT id FROM staff WHERE LOWER(TRIM(email)) = ? AND id != ? LIMIT 1'
+    ).bind(email, staffId).first();
+    if (duplicate) {
+      return c.json({ message: 'This email address is already assigned to another staff member.' }, 409);
+    }
+
+    const currentRow = await c.env.DB.prepare(
+      'SELECT email, displayName, username FROM staff WHERE id = ?'
+    ).bind(staffId).first();
+    if (!currentRow) return c.json({ message: 'Staff not found.' }, 404);
+
+    const oldEmail = (currentRow.email || '').trim();
+    const ts = now();
+
+    try {
+      const { meta } = await c.env.DB.prepare(
+        "UPDATE staff SET email = ?, google_sub = '', updatedAt = ? WHERE id = ?"
+      ).bind(email, ts, staffId).run();
+      if (!meta?.changes) return c.json({ message: 'Staff not found.' }, 404);
+    } catch (err) {
+      if (err.message?.includes('UNIQUE constraint')) {
+        return c.json({ message: 'This email address is already assigned to another staff member.' }, 409);
+      }
+      throw err;
+    }
+
+    const updated = await c.env.DB.prepare(
+      'SELECT id, username, displayName, designation, employeeId, email, phone, dob, status FROM staff WHERE id = ?'
+    ).bind(staffId).first();
+
+    safeWait(c, sendStaffEmailChangedNotice({
+      env: c.env,
+      oldEmail,
+      newEmail: email,
+      displayName: updated?.displayName || currentRow.displayName,
+      username: updated?.username || currentRow.username,
+    }));
+
+    auditLog('STAFF_EMAIL_CHANGED', { staffId, oldEmail, newEmail: email });
+    return c.json({
+      message: 'Email verified and updated.',
+      staff: formatStaffProfile(updated),
+    });
+  } catch (err) {
+    logger.error('Staff verify email error', { error: err.message });
+    return c.json({ message: 'Failed to verify and update email.' }, 500);
   }
 });
 

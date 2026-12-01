@@ -1,5 +1,6 @@
 import { connect } from 'cloudflare:sockets';
 import logger from './logger.js';
+import { checkRateLimit, recordRateLimitAttempt } from './rateLimit.js';
 
 /** Escape user input for safe HTML interpolation. */
 export const escapeHtml = (s) => {
@@ -1051,4 +1052,128 @@ export async function sendStaffWelcomeEmail({ env, staffMember }) {
 `;
 
   return sendEmail({ env, to: staffMember.email, subject, htmlContent, fromEmail: 'support@dentzy.in' });
+}
+
+/**
+ * Security Alert — Unregistered / Blocked Google Login Attempt on Staff or Dentist Portal.
+ * Cooldown-protected via D1 rate_limits to prevent Admin inbox bombing or SMTP/Brevo quota exhaustion.
+ */
+export async function sendUnregisteredLoginAdminAlert({
+  env,
+  db,
+  portal = 'Staff Portal',
+  email,
+  name = '',
+  ip = 'unknown',
+  userAgent = '',
+  reason = 'Unregistered Google account attempted sign-in',
+  extraNote = '',
+}) {
+  const normalizedEmail = (email || '').trim().toLowerCase();
+  const safePortal = String(portal || 'Staff Portal');
+  const safePortalKey = safePortal.toLowerCase().replace(/[^a-z0-9]/g, '_');
+  const safeIp = (ip || 'unknown').trim() || 'unknown';
+
+  if (db) {
+    try {
+      const hourMs = 60 * 60 * 1000;
+      const targetKey = `unreg_alert:${safePortalKey}:${normalizedEmail}`;
+      const ipKey = `unreg_alert_ip:${safeIp}`;
+      const globalKey = 'unreg_alert_global';
+      const [rlTarget, rlIp, rlGlobal] = await Promise.all([
+        checkRateLimit(db, targetKey, { windowMs: hourMs, max: 1, recordOnCheck: false }),
+        checkRateLimit(db, ipKey, { windowMs: hourMs, max: 10, recordOnCheck: false }),
+        checkRateLimit(db, globalKey, { windowMs: hourMs, max: 50, recordOnCheck: false }),
+      ]);
+      if (!rlTarget.allowed || !rlIp.allowed || !rlGlobal.allowed) {
+        return { sent: false, throttled: true };
+      }
+      await Promise.all([
+        recordRateLimitAttempt(db, targetKey),
+        recordRateLimitAttempt(db, ipKey),
+        recordRateLimitAttempt(db, globalKey),
+      ]);
+    } catch (err) {
+      logger.warn('Unregistered alert cooldown check warning', { error: err.message });
+    }
+  }
+
+  const targetEmail = env?.ADMIN_NOTIFICATION_EMAIL || env?.GMAIL_USER || 'dentzycore@gmail.com';
+  const cleanSubject = `[Security Alert] Unregistered Google Login Attempt — ${safePortal} (${normalizedEmail})`.replace(/[\r\n]/g, ' ');
+  const istTime = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+
+  const htmlContent = renderDentzyEmailLayout({
+    preheader: `Blocked ${safePortal} Google sign-in attempt for ${normalizedEmail}`,
+    badge: `Security Alert · ${safePortal}`,
+    badgeColor: '#b91c1c',
+    badgeBg: '#fef2f2',
+    heading: `Blocked Login Attempt (${safePortal})`,
+    bodyHtml: `
+      <p style="margin: 0 0 14px 0; color: #475569;">
+        Someone attempted to sign in with an unauthorized Google account. <strong>Access was denied</strong> and no account or registration request was created.
+      </p>
+      <table style="width: 100%; border-collapse: collapse; font-size: 14px; margin: 16px 0;">
+        <tr style="border-bottom: 1px solid #eef4f1;"><td style="padding: 8px 0; font-weight: bold; width: 130px;">Portal:</td><td>${escapeHtml(safePortal)}</td></tr>
+        <tr style="border-bottom: 1px solid #eef4f1;"><td style="padding: 8px 0; font-weight: bold;">Google Email:</td><td>${escapeHtml(normalizedEmail)}</td></tr>
+        <tr style="border-bottom: 1px solid #eef4f1;"><td style="padding: 8px 0; font-weight: bold;">Google Name:</td><td>${escapeHtml(name || '—')}</td></tr>
+        <tr style="border-bottom: 1px solid #eef4f1;"><td style="padding: 8px 0; font-weight: bold;">Reason:</td><td>${escapeHtml(reason)}</td></tr>
+        <tr style="border-bottom: 1px solid #eef4f1;"><td style="padding: 8px 0; font-weight: bold;">Client IP:</td><td><code>${escapeHtml(safeIp)}</code></td></tr>
+        ${userAgent ? `<tr style="border-bottom: 1px solid #eef4f1;"><td style="padding: 8px 0; font-weight: bold;">User-Agent:</td><td style="font-size: 12px; word-break: break-word;">${escapeHtml(String(userAgent).slice(0, 200))}</td></tr>` : ''}
+        ${extraNote ? `<tr style="border-bottom: 1px solid #eef4f1;"><td style="padding: 8px 0; font-weight: bold;">Context:</td><td>${escapeHtml(extraNote)}</td></tr>` : ''}
+        <tr><td style="padding: 8px 0; font-weight: bold;">Time (IST):</td><td>${escapeHtml(istTime)}</td></tr>
+      </table>`,
+    ctaText: 'Open Admin Dashboard',
+    ctaUrl: 'https://dentzy-testing.pages.dev/admin/dashboard',
+  });
+
+  const textContent = `Blocked Google Login Attempt (${safePortal})\nEmail: ${normalizedEmail}\nName: ${name || '-'}\nReason: ${reason}\nIP: ${safeIp}\nTime (IST): ${istTime}\n${extraNote ? `Context: ${extraNote}\n` : ''}Access was denied; no account or request was created.`;
+  const res = await sendEmail({ env, to: targetEmail, subject: cleanSubject, htmlContent, textContent, fromEmail: 'noreply@dentzy.in' });
+  return { sent: Boolean(res?.success), throttled: false };
+}
+
+/**
+ * Staff Email Verification 6-Digit OTP for Staff Portal profile email updates.
+ */
+export async function sendStaffEmailVerificationOtp({ env, to, displayName = 'Team Member', otp }) {
+  const safeName = displayName || 'Team Member';
+  const subject = `Dentzy [Testing]: ${otp} is your Staff Portal email verification code`.replace(/[\r\n]/g, ' ');
+  const htmlContent = renderDentzyEmailLayout({
+    preheader: `Your Staff Portal email verification code is ${otp}`,
+    badge: 'Staff Portal · Email Verification',
+    heading: 'Verify Your Staff Email Address',
+    subheading: 'Dentzy Clinical Lab — Staff Account Security',
+    bodyHtml: `
+      <p style="margin: 0 0 16px 0;">Hello <strong>${escapeHtml(safeName)}</strong>,</p>
+      <p style="margin: 0 0 16px 0;">Use the verification code below to confirm your new email address on the <strong>Dentzy Staff Portal</strong>:</p>
+      <div style="background-color: #f0f7f3; border: 2px dashed #9bc4b0; border-radius: 12px; padding: 20px; text-align: center; margin: 20px 0;">
+        <div style="font-family: monospace, Courier; font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #1e5038;">${escapeHtml(otp)}</div>
+        <div style="margin-top: 8px; font-size: 12px; color: #6b8a7a; font-weight: 600;">Valid for 5 minutes</div>
+      </div>
+      <p style="margin: 0; color: #64748b; font-size: 13px;">If you did not request this email change on the Dentzy Staff Portal, you can safely ignore this email or inform your lab administrator.</p>`,
+  });
+  const textContent = `DENTZY STAFF PORTAL - Email Verification (Testing App)\n\nHello ${safeName},\n\nUse the verification code below to confirm your new email address on the Dentzy Staff Portal:\n\nVerification Code: ${otp}\n(Valid for 5 minutes)\n\nIf you did not request this email change, please ignore this email or inform your lab administrator.`;
+  return sendEmail({ env, to, subject, htmlContent, textContent, fromEmail: 'noreply@dentzy.in' });
+}
+
+/**
+ * Security Notice sent to the previous email address when a staff member changes their email.
+ */
+export async function sendStaffEmailChangedNotice({ env, oldEmail, newEmail, displayName, username }) {
+  if (!oldEmail || !oldEmail.trim()) return { success: false };
+  const subject = '[Security Notice] Your Dentzy Staff Email Was Updated'.replace(/[\r\n]/g, ' ');
+  const htmlContent = renderDentzyEmailLayout({
+    preheader: 'Security alert: your Dentzy Staff Portal email address was updated',
+    badge: 'Security Notice',
+    badgeColor: '#b91c1c',
+    badgeBg: '#fef2f2',
+    heading: 'Staff Email Updated',
+    bodyHtml: `
+      <p style="margin: 0 0 12px 0;">
+        Hello <strong>${escapeHtml(displayName || username || 'Team Member')}</strong>, the verified email address on your Dentzy staff account (<code>@${escapeHtml(username || '')}</code>) was changed from <strong>${escapeHtml(oldEmail)}</strong> to <strong>${escapeHtml(newEmail)}</strong>.
+      </p>
+      <p style="margin: 0; font-size: 13px; color: #b91c1c;">
+        If you did not authorize this change, contact your lab administrator immediately.
+      </p>`,
+  });
+  return sendEmail({ env, to: oldEmail.trim(), subject, htmlContent, fromEmail: 'noreply@dentzy.in' });
 }

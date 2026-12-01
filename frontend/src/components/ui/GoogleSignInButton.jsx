@@ -14,25 +14,41 @@ let activeCredentialCallback = null;
  * @param {string} mode - 'signin' | 'signup' | 'continue'
  * @param {function} onPending - callback when user account is pending approval
  * @param {function} onError - callback when error occurs
+ * @param {function} onCredential - optional custom handler receiving Google ID token credential
  */
-export default function GoogleSignInButton({ mode = 'signin', onPending, onError }) {
+export default function GoogleSignInButton({ mode = 'signin', onPending, onError, onCredential }) {
   const router = useRouter();
   const { googleLogin } = useAuth();
   const btnContainerRef = useRef(null);
   const [loading, setLoading] = useState(false);
   const [scriptLoaded, setScriptLoaded] = useState(false);
 
+  const callbacksRef = useRef({ onPending, onError, onCredential });
+  useEffect(() => {
+    callbacksRef.current = { onPending, onError, onCredential };
+  }, [onPending, onError, onCredential]);
+
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 
   const handleCredentialResponse = useCallback(async (response) => {
     if (!response?.credential) return;
+    const {
+      onPending: latestOnPending,
+      onError: latestOnError,
+      onCredential: latestOnCredential,
+    } = callbacksRef.current;
+
     setLoading(true);
     try {
+      if (latestOnCredential) {
+        await latestOnCredential(response.credential);
+        return;
+      }
       const googleMode = mode === 'signup' ? 'register' : 'login';
       const res = await googleLogin(response.credential, googleMode);
       if (res?.status === 'pending') {
-        if (onPending) {
-          onPending(res.pending || res);
+        if (latestOnPending) {
+          latestOnPending(res.pending || res);
         } else {
           router.push('/login?pending=true');
         }
@@ -40,19 +56,24 @@ export default function GoogleSignInButton({ mode = 'signin', onPending, onError
         router.replace('/dashboard');
       }
     } catch (err) {
-      if (err?.status === 'pending') {
-        if (onPending) onPending(err);
+      if (!latestOnCredential && err?.status === 'pending') {
+        if (latestOnPending) latestOnPending(err);
         else router.push('/login?pending=true');
-      } else if (onError) {
-        onError(err.message || 'Google sign-in failed.', err);
+      } else {
+        latestOnError?.(err.message || 'Google sign-in failed.', err);
       }
     } finally {
       setLoading(false);
     }
-  }, [googleLogin, mode, onPending, onError, router]);
+  }, [googleLogin, mode, router]);
 
   useEffect(() => {
     activeCredentialCallback = handleCredentialResponse;
+    return () => {
+      if (activeCredentialCallback === handleCredentialResponse) {
+        activeCredentialCallback = null;
+      }
+    };
   }, [handleCredentialResponse]);
 
   const renderGoogleButton = useCallback(() => {
@@ -104,6 +125,7 @@ export default function GoogleSignInButton({ mode = 'signin', onPending, onError
         src="https://accounts.google.com/gsi/client"
         strategy="afterInteractive"
         onLoad={() => setScriptLoaded(true)}
+        onReady={() => setScriptLoaded(true)}
       />
 
       <div className="dz-google-btn-container">

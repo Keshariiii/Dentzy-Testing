@@ -75,20 +75,33 @@ export const StaffAuthProvider = ({ children }) => {
     return () => { isMounted = false; };
   }, []);
 
+  const commitStaffSession = useCallback((staffData) => {
+    clearLegacyStaffTokens();
+    localStorage.setItem('dentzy_staff_info', JSON.stringify(staffData));
+    localStorage.removeItem('dentzy_user');
+    localStorage.removeItem('dentzy_admin_info');
+    setStaff(staffData);
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('dentzy:auth-sync'));
+    return staffData;
+  }, []);
+
   // ── Staff login ───────────────────────────────────────────────────────────
   const staffLogin = useCallback(async (username, password) => {
     const data = await apiFetch(`${getStaffUrl()}/login`, {
       method: 'POST',
       body: JSON.stringify({ username, password }),
     });
-    clearLegacyStaffTokens();
-    localStorage.setItem('dentzy_staff_info', JSON.stringify(data.staff));
-    localStorage.removeItem('dentzy_user');
-    localStorage.removeItem('dentzy_admin_info');
-    setStaff(data.staff);
-    if (typeof window !== 'undefined') window.dispatchEvent(new Event('dentzy:auth-sync'));
-    return data.staff;
-  }, []);
+    return commitStaffSession(data.staff);
+  }, [commitStaffSession]);
+
+  // ── Staff Google login ────────────────────────────────────────────────────
+  const staffGoogleLogin = useCallback(async (credential) => {
+    const data = await apiFetch(`${getStaffUrl()}/google`, {
+      method: 'POST',
+      body: JSON.stringify({ credential }),
+    });
+    return commitStaffSession(data.staff);
+  }, [commitStaffSession]);
 
   // ── Staff logout ──────────────────────────────────────────────────────────
   const staffLogout = useCallback(async () => {
@@ -138,8 +151,8 @@ export const StaffAuthProvider = ({ children }) => {
   }, []);
 
   const value = useMemo(() => ({
-    staff, loading, staffLogin, staffLogout, updateStaffState, authFetch, STAFF_API,
-  }), [staff, loading, staffLogin, staffLogout, updateStaffState, authFetch, STAFF_API]);
+    staff, loading, staffLogin, staffGoogleLogin, staffLogout, updateStaffState, authFetch, STAFF_API,
+  }), [staff, loading, staffLogin, staffGoogleLogin, staffLogout, updateStaffState, authFetch, STAFF_API]);
 
   return (
     <StaffAuthContext.Provider value={value}>

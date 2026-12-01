@@ -114,6 +114,7 @@ CREATE TABLE IF NOT EXISTS staff (
     dob TEXT DEFAULT '',
     designation TEXT DEFAULT '',
     employeeId TEXT DEFAULT '',
+    google_sub TEXT DEFAULT '',
     status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active', 'inactive')),
     createdAt TEXT NOT NULL,
     updatedAt TEXT NOT NULL
@@ -121,6 +122,8 @@ CREATE TABLE IF NOT EXISTS staff (
 CREATE INDEX IF NOT EXISTS idx_staff_username ON staff(username);
 CREATE INDEX IF NOT EXISTS idx_staff_status ON staff(status);
 CREATE INDEX IF NOT EXISTS idx_staff_designation_status ON staff(designation, status);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_staff_unique_email ON staff(LOWER(TRIM(email))) WHERE TRIM(email) != '';
+CREATE INDEX IF NOT EXISTS idx_staff_google_sub ON staff(google_sub) WHERE TRIM(google_sub) != '';
 
 CREATE TABLE IF NOT EXISTS staff_attendance (
     id TEXT PRIMARY KEY,

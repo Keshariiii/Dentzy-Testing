@@ -3,7 +3,7 @@ import { z } from 'zod';
 // ponytail: dropped validator + disposable-email-domains deps.
 // Basic email regex + disposable domain check inline. Add back the full list if spam spikes.
 
-const strictEmailSchema = z.string()
+export const strictEmailSchema = z.string()
   .trim()
   .toLowerCase()
   .refine(val => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val), { message: 'Please enter a valid email address.' })

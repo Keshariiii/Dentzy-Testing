@@ -39,6 +39,10 @@ export default function StaffSettingsView({ resetTick = 0 }) {
     dob: '',
   });
   const [profileSaving, setProfileSaving] = useState(false);
+  const [emailOtpToken, setEmailOtpToken] = useState('');
+  const [emailOtp, setEmailOtp] = useState('');
+  const [sendingOtp, setSendingOtp] = useState(false);
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
 
   useEffect(() => {
     if (staff) {
@@ -48,8 +52,14 @@ export default function StaffSettingsView({ resetTick = 0 }) {
         phone: staff.phone || '',
         dob: staff.dob ? (staff.dob.length >= 10 ? staff.dob.slice(0, 10) : staff.dob) : '',
       });
+      setEmailOtpToken('');
+      setEmailOtp('');
     }
   }, [staff]);
+
+  const currentEmail = (staff?.email || '').trim().toLowerCase();
+  const pendingEmail = (profileForm.email || '').trim().toLowerCase();
+  const emailChanged = pendingEmail !== currentEmail;
 
   // ── Password State ────────────────────────────────────────────────────────
   const [pwForm, setPwForm] = useState({
@@ -73,11 +83,92 @@ export default function StaffSettingsView({ resetTick = 0 }) {
     .join('')
     .toUpperCase();
 
+  // ── Email OTP Verification Handlers ───────────────────────────────────────
+  const handleSendEmailOtp = async () => {
+    if (!pendingEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(pendingEmail)) {
+      showToast('Please enter a valid email address first.', 'error');
+      return;
+    }
+    setSendingOtp(true);
+    try {
+      const res = await authFetch(`${apiBase}/profile/email-otp`, {
+        method: 'POST',
+        body: JSON.stringify({ email: pendingEmail }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.otpToken) {
+        setEmailOtpToken(data.otpToken);
+        setEmailOtp('');
+        showToast(data.message || `Verification code sent to ${pendingEmail}.`, 'success');
+      } else {
+        showToast(data.message || 'Failed to send verification code.', 'error');
+      }
+    } catch {
+      showToast('Network error while sending verification code.', 'error');
+    } finally {
+      setSendingOtp(false);
+    }
+  };
+
+  const handleVerifyEmail = async () => {
+    const cleanOtp = emailOtp.trim();
+    if (!/^\d{6}$/.test(cleanOtp)) {
+      showToast('Please enter the 6-digit verification code.', 'error');
+      return;
+    }
+    if (!emailOtpToken) {
+      showToast('Verification session expired. Please request a new code.', 'error');
+      return;
+    }
+    setVerifyingOtp(true);
+    try {
+      const res = await authFetch(`${apiBase}/profile/verify-email`, {
+        method: 'POST',
+        body: JSON.stringify({
+          email: pendingEmail,
+          otp: cleanOtp,
+          otpToken: emailOtpToken,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setEmailOtpToken('');
+        setEmailOtp('');
+        if (data.staff) {
+          updateStaffState?.(data.staff);
+        }
+        setProfileForm((p) => ({ ...p, email: data.staff?.email || pendingEmail }));
+        showToast(data.message || 'Email verified and updated successfully.', 'success');
+      } else {
+        showToast(data.message || 'Failed to verify email code.', 'error');
+      }
+    } catch {
+      showToast('Network error while verifying email.', 'error');
+    } finally {
+      setVerifyingOtp(false);
+    }
+  };
+
+  const handleCancelEmailChange = () => {
+    setProfileForm((p) => ({ ...p, email: staff?.email || '' }));
+    setEmailOtpToken('');
+    setEmailOtp('');
+  };
+
   // ── Profile Save Handler ──────────────────────────────────────────────────
   const handleProfileSave = async (e) => {
     e.preventDefault();
     if (!profileForm.displayName.trim()) {
       showToast('Full Name is required.', 'error');
+      return;
+    }
+    if (emailChanged) {
+      showToast(
+        pendingEmail
+          ? 'Please verify your new email with a verification code first, or cancel to revert before saving.'
+          : 'Please enter and verify a new email address, or keep your saved email before saving.',
+        'error'
+      );
       return;
     }
 
@@ -87,12 +178,11 @@ export default function StaffSettingsView({ resetTick = 0 }) {
         method: 'PUT',
         body: JSON.stringify({
           displayName: profileForm.displayName.trim(),
-          email: profileForm.email.trim(),
           phone: profileForm.phone.trim(),
           dob: profileForm.dob || '',
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
         if (data.staff) {
           updateStaffState?.(data.staff);
@@ -261,7 +351,8 @@ export default function StaffSettingsView({ resetTick = 0 }) {
                 maxLength={80}
                 required
                 style={{
-                  height: '42px',
+                  height: '44px',
+                  minHeight: '44px',
                   borderRadius: '10px',
                   border: '1px solid #d2ded7',
                   padding: '0 12px',
@@ -278,10 +369,18 @@ export default function StaffSettingsView({ resetTick = 0 }) {
               <input
                 type="email"
                 value={profileForm.email}
-                onChange={(e) => setProfileForm((p) => ({ ...p, email: e.target.value }))}
+                onChange={(e) => {
+                  const nextEmail = e.target.value;
+                  setProfileForm((p) => ({ ...p, email: nextEmail }));
+                  if (emailOtpToken || emailOtp) {
+                    setEmailOtpToken('');
+                    setEmailOtp('');
+                  }
+                }}
                 placeholder="staff@dentzy.in"
                 style={{
-                  height: '42px',
+                  height: '44px',
+                  minHeight: '44px',
                   borderRadius: '10px',
                   border: '1px solid #d2ded7',
                   padding: '0 12px',
@@ -291,6 +390,201 @@ export default function StaffSettingsView({ resetTick = 0 }) {
                 }}
               />
             </div>
+
+            {/* Inline OTP Verification Panel when Email Changes */}
+            {emailChanged && pendingEmail && (
+              <div
+                style={{
+                  gridColumn: '1 / -1',
+                  background: '#f0f7f3',
+                  border: '1px solid #e2ece6',
+                  borderRadius: '12px',
+                  padding: '14px 16px',
+                  boxShadow: '0 4px 20px -2px rgba(0, 0, 0, 0.05)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '12px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+                  <span style={{ color: '#1e5038', display: 'inline-flex', marginTop: '2px', flexShrink: 0 }}>
+                    {Ico.mail(16)}
+                  </span>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ fontSize: '0.86rem', fontWeight: 700, color: '#1a3028' }}>
+                      {emailOtpToken ? 'Enter Verification Code' : 'Verify New Email Address'}
+                    </div>
+                    <div style={{ fontSize: '0.8rem', color: '#4a7060', marginTop: '2px', overflowWrap: 'anywhere' }}>
+                      {emailOtpToken
+                        ? `Enter the 6-digit code sent to ${pendingEmail} to save your new email.`
+                        : `We will send a 6-digit verification code to ${pendingEmail} before updating your email.`}
+                    </div>
+                  </div>
+                </div>
+
+                {!emailOtpToken ? (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                    <button
+                      type="button"
+                      onClick={handleSendEmailOtp}
+                      disabled={sendingOtp}
+                      style={{
+                        background: '#1e5038',
+                        color: '#fff',
+                        border: 'none',
+                        borderRadius: '10px',
+                        padding: '0 16px',
+                        minHeight: '44px',
+                        fontSize: '0.84rem',
+                        fontWeight: 600,
+                        cursor: sendingOtp ? 'not-allowed' : 'pointer',
+                        opacity: sendingOtp ? 0.7 : 1,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '6px',
+                      }}
+                    >
+                      {Ico.shield(15)}
+                      <span>{sendingOtp ? 'Sending Code...' : 'Send Verification Code'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCancelEmailChange}
+                      disabled={sendingOtp}
+                      style={{
+                        background: '#fff',
+                        color: '#4a7060',
+                        border: '1px solid #e2ece6',
+                        borderRadius: '10px',
+                        padding: '0 14px',
+                        minHeight: '44px',
+                        fontSize: '0.84rem',
+                        fontWeight: 600,
+                        cursor: sendingOtp ? 'not-allowed' : 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '6px',
+                      }}
+                    >
+                      {Ico.x(14)}
+                      <span>Cancel</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      value={emailOtp}
+                      onChange={(e) => setEmailOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          if (!verifyingOtp && emailOtp.trim().length === 6) {
+                            handleVerifyEmail();
+                          }
+                        }
+                      }}
+                      placeholder="6-digit code"
+                      aria-label="Email verification code"
+                      style={{
+                        flex: '1 1 130px',
+                        minWidth: '120px',
+                        maxWidth: '200px',
+                        minHeight: '44px',
+                        height: '44px',
+                        borderRadius: '10px',
+                        border: '1px solid #d2ded7',
+                        padding: '0 12px',
+                        fontSize: '0.94rem',
+                        fontWeight: 700,
+                        letterSpacing: '0.16em',
+                        color: '#1a3028',
+                        background: '#fff',
+                        outline: 'none',
+                        boxSizing: 'border-box',
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={handleVerifyEmail}
+                      disabled={verifyingOtp || sendingOtp}
+                      style={{
+                        background: '#1e5038',
+                        color: '#fff',
+                        border: 'none',
+                        borderRadius: '10px',
+                        padding: '0 16px',
+                        minHeight: '44px',
+                        fontSize: '0.84rem',
+                        fontWeight: 600,
+                        cursor: (verifyingOtp || sendingOtp) ? 'not-allowed' : 'pointer',
+                        opacity: (verifyingOtp || sendingOtp) ? 0.7 : 1,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '6px',
+                      }}
+                    >
+                      {Ico.check(14)}
+                      <span>{verifyingOtp ? 'Verifying...' : 'Verify & Save Email'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSendEmailOtp}
+                      disabled={sendingOtp || verifyingOtp}
+                      style={{
+                        background: '#e8f5ee',
+                        color: '#1e5038',
+                        border: '1px solid #e2ece6',
+                        borderRadius: '10px',
+                        padding: '0 14px',
+                        minHeight: '44px',
+                        fontSize: '0.84rem',
+                        fontWeight: 600,
+                        cursor: (sendingOtp || verifyingOtp) ? 'not-allowed' : 'pointer',
+                        opacity: (sendingOtp || verifyingOtp) ? 0.7 : 1,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '6px',
+                      }}
+                    >
+                      {Ico.refresh(14)}
+                      <span>{sendingOtp ? 'Sending...' : 'Resend'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCancelEmailChange}
+                      disabled={sendingOtp || verifyingOtp}
+                      style={{
+                        background: '#fff',
+                        color: '#4a7060',
+                        border: '1px solid #e2ece6',
+                        borderRadius: '10px',
+                        padding: '0 14px',
+                        minHeight: '44px',
+                        fontSize: '0.84rem',
+                        fontWeight: 600,
+                        cursor: (sendingOtp || verifyingOtp) ? 'not-allowed' : 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '6px',
+                      }}
+                    >
+                      {Ico.x(14)}
+                      <span>Cancel</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Phone */}
             <div className="sd-field" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -302,7 +596,8 @@ export default function StaffSettingsView({ resetTick = 0 }) {
                 placeholder="+91 98765 43210"
                 maxLength={20}
                 style={{
-                  height: '42px',
+                  height: '44px',
+                  minHeight: '44px',
                   borderRadius: '10px',
                   border: '1px solid #d2ded7',
                   padding: '0 12px',
@@ -323,7 +618,8 @@ export default function StaffSettingsView({ resetTick = 0 }) {
                 max={new Date().toISOString().split('T')[0]}
                 onClick={safeShowPicker}
                 style={{
-                  height: '42px',
+                  height: '44px',
+                  minHeight: '44px',
                   borderRadius: '10px',
                   border: '1px solid #d2ded7',
                   padding: '0 12px',
@@ -346,6 +642,7 @@ export default function StaffSettingsView({ resetTick = 0 }) {
                 border: 'none',
                 borderRadius: '10px',
                 padding: '10px 22px',
+                minHeight: '44px',
                 fontSize: '0.88rem',
                 fontWeight: 600,
                 cursor: profileSaving ? 'not-allowed' : 'pointer',

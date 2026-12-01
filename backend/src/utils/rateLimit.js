@@ -34,13 +34,18 @@ export async function checkRateLimit(db, key, { windowMs, max, recordOnCheck = t
   const now = Date.now();
   const windowStart = now - windowMs;
 
-  // Batch: prune old rows + count current
-  const [, countResult] = await db.batch([
-    db.prepare('DELETE FROM rate_limits WHERE key = ? AND ts < ?').bind(key, windowStart),
-    db.prepare('SELECT COUNT(*) as cnt FROM rate_limits WHERE key = ? AND ts >= ?').bind(key, windowStart),
-  ]);
+  const pruneStmt = db.prepare('DELETE FROM rate_limits WHERE key = ? AND ts < ?').bind(key, windowStart);
+  const countStmt = db.prepare('SELECT COUNT(*) as cnt FROM rate_limits WHERE key = ? AND ts >= ?').bind(key, windowStart);
 
-  const count = countResult.results[0]?.cnt || 0;
+  let count = 0;
+  if (typeof db.batch === 'function') {
+    const [, countResult] = await db.batch([pruneStmt, countStmt]);
+    count = countResult?.results?.[0]?.cnt || 0;
+  } else {
+    await pruneStmt.run();
+    const row = await countStmt.first();
+    count = row?.cnt || 0;
+  }
 
   if (count >= max) {
     // Find oldest entry in window to calculate retry-after

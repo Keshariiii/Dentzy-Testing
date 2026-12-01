@@ -100,15 +100,20 @@ export const verifyCaptchaToken = async (token, userInput, secret, db = null) =>
   return consumeOneTimeToken(db, hmac, expiresAtMs, 'CAPTCHA');
 };
 
+const formatOtpSubject = (email, scope = '') => {
+  const normalized = email.toLowerCase().trim();
+  return scope ? `${String(scope).replace(/:/g, '_')}|${normalized}` : normalized;
+};
+
 // ── Email OTP Token (HMAC-SHA256, 5 min expiry) ─────────────────────────────
-export const createOtpToken = async (email, otp, secret) => {
+export const createOtpToken = async (email, otp, secret, scope = '') => {
   const expiresAt = Date.now() + 5 * 60 * 1000;
-  const payload = `${email.toLowerCase().trim()}:${otp}:${expiresAt}`;
+  const payload = `${formatOtpSubject(email, scope)}:${otp}:${expiresAt}`;
   const hmac = await hmacSHA256(secret, payload);
   return `${payload}:${hmac}`;
 };
 
-export const verifyOtpToken = async (token, userEmail, userOtp, secret, db = null) => {
+export const verifyOtpToken = async (token, userEmail, userOtp, secret, db = null, scope = '') => {
   if (!token || !userEmail || !userOtp)
     return { valid: false, message: 'Email and 6-digit OTP code are required.' };
 
@@ -116,20 +121,20 @@ export const verifyOtpToken = async (token, userEmail, userOtp, secret, db = nul
   if (parts.length !== 4)
     return { valid: false, message: 'Invalid or malformed OTP token. Please request a new code.' };
 
-  const [storedEmail, expectedOtp, expiresAtStr, hmac] = parts;
+  const [storedSubject, expectedOtp, expiresAtStr, hmac] = parts;
   const expiresAtMs = parseInt(expiresAtStr, 10);
 
-  if (storedEmail !== userEmail.toLowerCase().trim())
+  if (storedSubject !== formatOtpSubject(userEmail, scope))
     return { valid: false, message: 'Email does not match OTP request. Please request a new code.' };
 
-  if (Date.now() > expiresAtMs)
+  if (!Number.isFinite(expiresAtMs) || Date.now() > expiresAtMs)
     return { valid: false, message: 'Verification code has expired. Please request a new one.' };
 
-  const expectedHmac = await hmacSHA256(secret, `${storedEmail}:${expectedOtp}:${expiresAtStr}`);
+  const expectedHmac = await hmacSHA256(secret, `${storedSubject}:${expectedOtp}:${expiresAtStr}`);
   if (!timingSafeEqualStr(hmac, expectedHmac))
     return { valid: false, message: 'Security check failed. Please request a new code.' };
 
-  if (userOtp.trim() !== expectedOtp)
+  if (String(userOtp).trim() !== expectedOtp)
     return { valid: false, message: 'Invalid verification code. Please check your email and try again.' };
 
   return consumeOneTimeToken(db, hmac, expiresAtMs, 'Verification code');

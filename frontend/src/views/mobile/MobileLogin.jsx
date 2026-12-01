@@ -7,7 +7,7 @@
 import Link from 'next/link';
 import GoogleSignInButton from '../../components/ui/GoogleSignInButton';
 import { useRouter, useSearchParams } from 'next/navigation';
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useAdminAuth } from '../../admin/AdminAuthContext';
 import { useStaffAuth } from '../../staff/StaffAuthContext';
@@ -22,7 +22,7 @@ const MobileLogin = () => {
   const searchParams = useSearchParams();
   const { login }      = useAuth();
   const { adminLogin } = useAdminAuth();
-  const { staffLogin } = useStaffAuth();
+  const { staffLogin, staffGoogleLogin } = useStaffAuth();
   const { maintenance, isDentistBlocked, isStaffBlocked, checkStatus, checking } = useMaintenance();
 
   const initialRole = searchParams?.get('role') || 'dentist';
@@ -51,10 +51,28 @@ const MobileLogin = () => {
     setShowPassword(false);
   };
 
+  const handleStaffGoogleCredential = useCallback(async (credential) => {
+    setError('');
+    setErrorAction(null);
+    await staffGoogleLogin(credential);
+    localStorage.removeItem('dentzy_user');
+    localStorage.removeItem('dentzy_admin_info');
+    router.push('/staff/dashboard');
+  }, [staffGoogleLogin, router]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setErrorAction(null);
+
+    if (isDentist && isDentistBlocked) {
+      setError('Dentzy Clinical Portal is undergoing scheduled maintenance. Your patient files and orders are completely safe.');
+      return;
+    }
+    if (isStaff && isStaffBlocked) {
+      setError('Dentzy Lab Operations Portal is undergoing scheduled maintenance.');
+      return;
+    }
 
     if (isDentist) {
       if (!dentistForm.email || !dentistForm.password) {
@@ -310,6 +328,7 @@ const MobileLogin = () => {
               <span>or</span>
             </div>
             <GoogleSignInButton
+              key="dentist-google-signin"
               mode="signin"
               onError={(msg, err) => {
                 setError(msg);
@@ -318,6 +337,23 @@ const MobileLogin = () => {
                 }
               }}
               onPending={() => setError('Your registration is submitted and awaiting admin approval.')}
+            />
+          </>
+        )}
+
+        {isStaff && !isStaffBlocked && (
+          <>
+            <div className="m-auth-divider">
+              <span>or</span>
+            </div>
+            <GoogleSignInButton
+              key="staff-google-signin"
+              mode="signin"
+              onCredential={handleStaffGoogleCredential}
+              onError={(msg) => {
+                setError(msg);
+                setErrorAction(null);
+              }}
             />
           </>
         )}

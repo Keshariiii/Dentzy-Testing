@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import GoogleSignInButton from './ui/GoogleSignInButton';
 import { useRouter, useSearchParams } from 'next/navigation';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useAdminAuth } from '../admin/AdminAuthContext';
 import { useStaffAuth } from '../staff/StaffAuthContext';
@@ -26,7 +26,7 @@ const Login = ({ defaultRole }) => {
   const searchParams = useSearchParams();
   const { login }      = useAuth();
   const { adminLogin } = useAdminAuth();
-  const { staffLogin } = useStaffAuth();
+  const { staffLogin, staffGoogleLogin } = useStaffAuth();
   const { maintenance, isDentistBlocked, isStaffBlocked, checkStatus, checking } = useMaintenance();
 
   // Determine initial role from prop, query param, or default to 'dentist'
@@ -155,6 +155,15 @@ const Login = ({ defaultRole }) => {
   const isDentist = activeRole === 'dentist';
   const isAdmin   = activeRole === 'admin';
   const isStaff   = activeRole === 'staff';
+
+  const handleStaffGoogleCredential = useCallback(async (credential) => {
+    setError('');
+    setErrorAction(null);
+    await staffGoogleLogin(credential);
+    localStorage.removeItem('dentzy_user');
+    localStorage.removeItem('dentzy_admin_info');
+    router.push('/staff/dashboard');
+  }, [staffGoogleLogin, router]);
 
   return (
     <div className="auth-page">
@@ -481,6 +490,7 @@ const Login = ({ defaultRole }) => {
                 <span>or</span>
               </div>
               <GoogleSignInButton
+                key="dentist-google-signin"
                 mode="signin"
                 onError={(msg, err) => {
                   setError(msg);
@@ -489,6 +499,23 @@ const Login = ({ defaultRole }) => {
                   }
                 }}
                 onPending={() => setError('Your registration is submitted and awaiting admin approval.')}
+              />
+            </>
+          )}
+
+          {isStaff && !isStaffBlocked && (
+            <>
+              <div className="auth-divider">
+                <span>or</span>
+              </div>
+              <GoogleSignInButton
+                key="staff-google-signin"
+                mode="signin"
+                onCredential={handleStaffGoogleCredential}
+                onError={(msg) => {
+                  setError(msg);
+                  setErrorAction(null);
+                }}
               />
             </>
           )}

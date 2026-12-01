@@ -22,7 +22,7 @@ import logger, { auditLog } from '../utils/logger.js';
 import { sendUserApprovedEmail, sendUserRejectedEmail, sendPaymentReminderEmail, sendStaffWelcomeEmail } from '../utils/email.js';
 import { checkRateLimit, getClientIP, recordRateLimitAttempt, clearRateLimit, revokeToken } from '../utils/rateLimit.js';
 import { calculateOrderAmount } from '../utils/pricing.js';
-import { inferDepartment } from '../utils/roles.js';
+import { inferDepartment, isExecutiveRole } from '../utils/roles.js';
 import { cookieHeader, clearCookieHeader, extractToken } from '../utils/cookies.js';
 import { safeWait } from '../utils/worker.js';
 
@@ -1112,6 +1112,23 @@ admin.get('/staff', verifyAdmin(), async (c) => {
 // POST /api/admin/staff -- create new staff account
 admin.post('/staff', verifyAdmin(), validate(createStaffSchema), async (c) => {
   const { username, password, displayName, email, designation } = c.get('body');
+  const callerIsExecutive = Boolean(c.get('admin')?.isExecutiveStaff);
+  if (!callerIsExecutive && isExecutiveRole(designation)) {
+    return c.json({
+      message: 'Forbidden: Only CEO or CTO accounts can create executive (CEO / CTO) staff records.',
+    }, 403);
+  }
+
+  const normalizedEmail = (email || '').trim().toLowerCase();
+  if (normalizedEmail) {
+    const existingEmail = await c.env.DB.prepare(
+      'SELECT id FROM staff WHERE LOWER(TRIM(email)) = ? LIMIT 1'
+    ).bind(normalizedEmail).first();
+    if (existingEmail) {
+      return c.json({ message: 'This email is already assigned to another staff member.' }, 409);
+    }
+  }
+
   const id = newId();
   const ts = now();
   const hashed = await hashPassword(password);
@@ -1125,24 +1142,29 @@ admin.post('/staff', verifyAdmin(), validate(createStaffSchema), async (c) => {
   try {
     await c.env.DB.prepare(
       'INSERT INTO staff (id, username, password, displayName, email, designation, employeeId, status, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-    ).bind(id, username, hashed, displayName, email || '', designation || 'Lab Assistant', employeeId, 'active', ts, ts).run();
+    ).bind(id, username, hashed, displayName, normalizedEmail, designation || 'Lab Assistant', employeeId, 'active', ts, ts).run();
 
     auditLog('STAFF_CREATED', { username, displayName, employeeId, designation });
 
     // ponytail: fire-and-forget welcome email if email is provided
-    if (email && c.env.GMAIL_APP_PASSWORD) {
-      const work = sendStaffWelcomeEmail({ env: c.env, staffMember: { displayName, username, email, designation, employeeId } });
+    if (normalizedEmail && c.env.GMAIL_APP_PASSWORD) {
+      const work = sendStaffWelcomeEmail({ env: c.env, staffMember: { displayName, username, email: normalizedEmail, designation, employeeId } });
       if (c.executionCtx?.waitUntil) c.executionCtx.waitUntil(work);
       else await work;
     }
 
     return c.json({
       message: 'Staff account created.',
-      staff: { id, username, displayName, email: email || '', designation: designation || 'Lab Assistant', employeeId, status: 'active', createdAt: ts },
+      staff: { id, username, displayName, email: normalizedEmail, designation: designation || 'Lab Assistant', employeeId, status: 'active', createdAt: ts },
     }, 201);
   } catch (err) {
     if (err.message?.includes('UNIQUE constraint')) {
-      return c.json({ message: 'This username is already taken.' }, 409);
+      const isEmailConflict = err.message.includes('idx_staff_unique_email') || err.message.toLowerCase().includes('email');
+      return c.json({
+        message: isEmailConflict
+          ? 'This email is already assigned to another staff member.'
+          : 'This username is already taken.',
+      }, 409);
     }
     logger.error('Failed to create staff', { error: err.message });
     return c.json({ message: 'Failed to create staff account.' }, 500);
@@ -1153,13 +1175,47 @@ admin.post('/staff', verifyAdmin(), validate(createStaffSchema), async (c) => {
 admin.patch('/staff/:id', verifyAdmin(), validate(editStaffSchema), async (c) => {
   const { id } = c.req.param();
   const { displayName, email, designation, password } = c.get('body');
-  const ts = now();
+  const callerIsExecutive = Boolean(c.get('admin')?.isExecutiveStaff);
 
+  const targetStmt = c.env.DB.prepare('SELECT id, email, designation FROM staff WHERE id = ?').bind(id);
+  const hasTargetLookup = typeof targetStmt?.first === 'function';
+  const targetRow = hasTargetLookup ? await targetStmt.first() : undefined;
+  if (hasTargetLookup && !targetRow) {
+    return c.json({ message: 'Staff not found.' }, 404);
+  }
+
+  if (
+    !callerIsExecutive &&
+    ((targetRow && isExecutiveRole(targetRow.designation)) ||
+      (designation !== undefined && isExecutiveRole(designation)))
+  ) {
+    return c.json({
+      message: 'Forbidden: Only CEO or CTO accounts can modify or assign executive (CEO / CTO) staff records.',
+    }, 403);
+  }
+
+  const ts = now();
   const updates = ['updatedAt = ?'];
   const binds = [ts];
 
   if (displayName !== undefined) { updates.push('displayName = ?'); binds.push(displayName.trim()); }
-  if (email !== undefined) { updates.push('email = ?'); binds.push(email.trim()); }
+  if (email !== undefined) {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (normalizedEmail) {
+      const duplicate = await c.env.DB.prepare(
+        'SELECT id FROM staff WHERE LOWER(TRIM(email)) = ? AND id != ? LIMIT 1'
+      ).bind(normalizedEmail, id).first();
+      if (duplicate && (!duplicate.id || duplicate.id !== id)) {
+        return c.json({ message: 'This email is already assigned to another staff member.' }, 409);
+      }
+    }
+    updates.push('email = ?');
+    binds.push(normalizedEmail);
+    const currentEmail = (targetRow?.email || '').trim().toLowerCase();
+    if (normalizedEmail !== currentEmail) {
+      updates.push("google_sub = ''");
+    }
+  }
   if (designation !== undefined) { updates.push('designation = ?'); binds.push(designation); }
   if (password && password.trim().length > 0) {
     if (password.trim().length < 8) {
@@ -1180,6 +1236,9 @@ admin.patch('/staff/:id', verifyAdmin(), validate(editStaffSchema), async (c) =>
     auditLog('STAFF_EDITED', { staffId: id, displayName, email, designation });
     return c.json({ message: 'Staff details updated.' });
   } catch (err) {
+    if (err.message?.includes('UNIQUE constraint')) {
+      return c.json({ message: 'This email is already assigned to another staff member.' }, 409);
+    }
     logger.error('Staff edit error', { error: err.message });
     return c.json({ message: 'Failed to update staff.' }, 500);
   }
@@ -1188,10 +1247,17 @@ admin.patch('/staff/:id', verifyAdmin(), validate(editStaffSchema), async (c) =>
 // PATCH /api/admin/staff/:id/status -- toggle active/inactive
 admin.patch('/staff/:id/status', verifyAdmin(), async (c) => {
   const { id } = c.req.param();
+  const callerIsExecutive = Boolean(c.get('admin')?.isExecutiveStaff);
   const row = await c.env.DB.prepare(
-    'SELECT id, status FROM staff WHERE id = ?'
+    'SELECT id, status, designation FROM staff WHERE id = ?'
   ).bind(id).first();
   if (!row) return c.json({ message: 'Staff not found.' }, 404);
+
+  if (!callerIsExecutive && isExecutiveRole(row.designation)) {
+    return c.json({
+      message: 'Forbidden: Only CEO or CTO accounts can change status of executive (CEO / CTO) staff records.',
+    }, 403);
+  }
 
   const newStatus = row.status === 'active' ? 'inactive' : 'active';
   await c.env.DB.prepare(
@@ -1217,6 +1283,13 @@ admin.delete('/staff/:id', verifyAdmin(), async (c) => {
       'SELECT id, username, designation, employeeId, status FROM staff WHERE id = ?'
     ).bind(id).first();
     if (!row) return c.json({ message: 'Staff not found.' }, 404);
+
+    const callerIsExecutive = Boolean(c.get('admin')?.isExecutiveStaff);
+    if (!callerIsExecutive && isExecutiveRole(row.designation)) {
+      return c.json({
+        message: 'Forbidden: Only CEO or CTO accounts can deactivate executive (CEO / CTO) staff records.',
+      }, 403);
+    }
 
     const ts = now();
     const unusableHash = await hashPassword(crypto.randomUUID() + crypto.randomUUID());
