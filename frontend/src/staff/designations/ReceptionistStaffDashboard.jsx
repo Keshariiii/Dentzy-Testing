@@ -35,7 +35,6 @@ import {
 } from '../../components/common/BatchSettlementFlow';
 import PortalNavbar from '../../components/common/PortalNavbar';
 import PortalSidebar from '../../components/common/PortalSidebar';
-import PortalPageFooter from '../../components/common/PortalPageFooter';
 import '../StaffDashboard.css';
 
 const ORDER_STAGES = [
@@ -1275,8 +1274,6 @@ export default function ReceptionistStaffDashboard() {
         }}
         layoutId="receptionist-bottom-nav"
       />
-
-      <PortalPageFooter />
     </div>
   );
 }

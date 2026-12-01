@@ -14,7 +14,6 @@ import { DentzyPipelineChart } from '../../components/common/DentzyChartTable';
 import DentzySearchBar from '../../components/common/DentzySearchBar';
 import PortalNavbar from '../../components/common/PortalNavbar';
 import PortalSidebar from '../../components/common/PortalSidebar';
-import PortalPageFooter from '../../components/common/PortalPageFooter';
 import { parseTeeth } from '../../utils/teeth';
 import { formatDate, formatDoctorName } from '../../utils/format';
 import '../StaffDashboard.css';
@@ -695,8 +694,6 @@ export default function ProductionStaffView({ departmentName = 'Production', tit
           if (key === 'profile') setProfileResetTick((t) => t + 1);
         }}
       />
-
-      <PortalPageFooter />
 
     </div>
   );

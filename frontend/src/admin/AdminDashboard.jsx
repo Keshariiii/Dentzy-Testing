@@ -24,7 +24,6 @@ import DentzySearchBar from '../components/common/DentzySearchBar';
 import EmptyState from '../components/common/EmptyState';
 import PortalNavbar from '../components/common/PortalNavbar';
 import PortalSidebar from '../components/common/PortalSidebar';
-import PortalPageFooter from '../components/common/PortalPageFooter';
 import NoticeEditorCard, { STAFF_TICKER_MESSAGES } from '../components/common/NoticeEditorCard';
 import SubViewHeader from '../components/common/SubViewHeader';
 import MonthFilterBar from '../components/common/MonthFilterBar';
@@ -1837,8 +1836,6 @@ const AdminDashboard = () => {
           onClose={() => setBatchStatementModal(null)}
         />
       )}
-
-      <PortalPageFooter />
     </div>
   );
 };
