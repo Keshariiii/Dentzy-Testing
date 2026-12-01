@@ -68,15 +68,6 @@ const Ticker = () => (
 /* Pipeline component now imported from common/ProductionPipeline */
 
 /* ============================================================
-   STATUS PILL
-============================================================ */
-const StatusPill = ({ status }) => <DentzyStatusPill type="workflow" status={status} />;
-
-const PriorityBadge = ({ priority }) => (
-  <DentzyStatusPill type="priority" status={priority || 'Normal'} label={priority || 'Standard'} />
-);
-
-/* ============================================================
    TABS CONFIG — feeds TwentyFirstBottomNav
 ============================================================ */
 const DENTIST_NAV_ITEMS = [
@@ -459,33 +450,6 @@ const MobileDashboard = () => {
               >
                 <div className="m-compact-card__top">
                   <span className="m-order-id">{o.caseId}</span>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <DentzyStatusPill type="payment" status={o.paymentStatus || 'Pending'} />
-                    {o.batchId && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openInvoiceWindow(`/invoice?batchId=${encodeURIComponent(o.batchId)}`);
-                        }}
-                        style={{
-                          background: '#e8f2ec',
-                          border: '1px solid #c2dcd0',
-                          color: '#1e5038',
-                          borderRadius: '4px',
-                          padding: '2px 5px',
-                          fontSize: '0.68rem',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                        }}
-                        title="Download consolidated batch invoice"
-                      >
-                        Batch Invoice
-                      </button>
-                    )}
-                    <PriorityBadge priority={o.priority} />
-                    <StatusPill status={o.status} />
-                  </div>
                 </div>
                 <div className="m-compact-card__main">
                   <div className="m-compact-card__info">
@@ -669,32 +633,7 @@ const MobileDashboard = () => {
                 >
                   <div className="m-compact-card__top">
                     <span className="m-order-id">{p.caseId}</span>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      {p.paymentMode && modeBadge(p.paymentMode)}
-                      <DentzyStatusPill type="payment" status={p.paymentStatus || 'Pending'} />
-                      {p.batchId && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openInvoiceWindow(`/invoice?batchId=${encodeURIComponent(p.batchId)}`);
-                          }}
-                          style={{
-                            background: '#e8f2ec',
-                            border: '1px solid #c2dcd0',
-                            color: '#1e5038',
-                            borderRadius: '4px',
-                            padding: '2px 5px',
-                            fontSize: '0.68rem',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                          }}
-                          title="Download consolidated batch invoice"
-                        >
-                          Batch Invoice
-                        </button>
-                      )}
-                    </div>
+                    {p.paymentMode && modeBadge(p.paymentMode)}
                   </div>
                   <div className="m-compact-card__main">
                     <div className="m-compact-card__info">
