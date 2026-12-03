@@ -34,3 +34,12 @@ export const NAV_KEYS = {
   PAYMENTS:  'payments',
   PROFILE:   'profile',
 };
+
+// ── Payment / Statement period filter options ─────────────────────
+export const PAYMENT_RANGE_OPTIONS = [
+  { key: 'all', label: 'All Time',      short: 'All' },
+  { key: '1m',  label: 'Last 1 Month',  short: '1M' },
+  { key: '3m',  label: 'Last 3 Months', short: '3M' },
+  { key: '6m',  label: 'Last 6 Months', short: '6M' },
+  { key: '1y',  label: 'Last 1 Year',   short: '1Y' },
+];

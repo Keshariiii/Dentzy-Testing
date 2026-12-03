@@ -11,6 +11,7 @@ import { calculateOrderAmount } from './utils/pricing.js';
 import { maintenanceGuard } from './middleware/maintenance.js';
 import { bindAuditContext } from './utils/logger.js';
 import { normalizeDesignation } from './utils/roles.js';
+import { parseRangeParam, RANGE_LABELS } from './utils/id.js';
 
 const app = new Hono();
 
@@ -224,6 +225,18 @@ app.get('/api/payments/unpaid-statement', verifyAnyAuth(), async (c) => {
   const user = c.get('user');
   const requestedDentistId = c.req.query('dentistId');
   const month = c.req.query('month');
+  const rawRange = c.req.query('range');
+
+  if (month && rawRange) {
+    return c.json({ message: 'Provide either month or range, not both.' }, 400);
+  }
+  if (month && !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+    return c.json({ message: 'Invalid month format. Expected YYYY-MM.' }, 400);
+  }
+  const parsedRange = parseRangeParam(rawRange);
+  if (!parsedRange.valid) {
+    return c.json({ message: 'Invalid range filter. Allowed: 1m, 3m, 6m, 1y, all.' }, 400);
+  }
 
   let targetOwnerId = user?.id;
   if (role === 'admin' || role === 'staff') {
@@ -252,12 +265,16 @@ app.get('/api/payments/unpaid-statement', verifyAnyAuth(), async (c) => {
   `;
   const params = [targetOwnerId];
 
-  if (month && /^\d{4}-\d{2}$/.test(month)) {
+  if (month) {
     sql += ' AND o.createdAt LIKE ?';
     params.push(`${month}%`);
+  } else if (parsedRange.cutoffISO) {
+    sql += ' AND o.createdAt >= ?';
+    params.push(parsedRange.cutoffISO);
   }
 
-  sql += ' ORDER BY o.createdAt ASC';
+  // ponytail: bounded statement query ceiling to prevent unbounded reads
+  sql += ' ORDER BY o.createdAt ASC LIMIT 500';
 
   const { results } = await c.env.DB.prepare(sql).bind(...params).all();
 
@@ -302,11 +319,13 @@ app.get('/api/payments/unpaid-statement', verifyAnyAuth(), async (c) => {
   const totalAmount = items.reduce((sum, item) => sum + item.amount, 0);
   const monthTag = month || new Date().toISOString().slice(0, 7);
   const randSuffix = (targetOwnerId || 'USER').slice(-4).toUpperCase();
+  const periodLabel = month || RANGE_LABELS.get(parsedRange.range) || 'All Outstanding';
 
   return c.json({
     statementType: 'UNPAID_BILL',
     statementNumber: `BILL-${monthTag.replace('-', '')}-${randSuffix}`,
-    month: month || 'All Outstanding',
+    month: periodLabel,
+    range: parsedRange.range,
     status: 'Pending',
     paymentMode: '',
     referenceNumber: '',

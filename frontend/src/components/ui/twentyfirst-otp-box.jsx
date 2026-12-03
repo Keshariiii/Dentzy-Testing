@@ -135,7 +135,7 @@ export function TwentyFirstOtpBox({
 
   return (
     <motion.div
-      className={cn('flex items-center justify-center gap-1.5 sm:gap-2', className)}
+      className={cn('flex w-full items-center justify-center gap-1.5', className)}
       animate={hasError ? { x: [0, -8, 8, -6, 6, -3, 3, 0] } : { x: 0 }}
       transition={hasError ? { duration: 0.4, ease: 'easeInOut' } : { duration: 0.15 }}
     >
@@ -146,9 +146,9 @@ export function TwentyFirstOtpBox({
         return (
           <motion.div
             key={i}
-            className="relative"
+            className="relative flex-1 min-w-0 max-w-[42px]"
             animate={{
-              scale: isFocused ? 1.08 : 1,
+              scale: isFocused ? 1.06 : 1,
             }}
             transition={{ type: 'spring', stiffness: 500, damping: 30 }}
           >
@@ -168,17 +168,17 @@ export function TwentyFirstOtpBox({
               autoComplete="one-time-code"
               aria-label={`Digit ${i + 1} of ${length}`}
               className={cn(
-                'w-11 h-[52px] p-0 text-center text-xl font-bold leading-none rounded-xl',
-                'border-2 bg-white outline-none transition-all duration-200',
+                'w-full h-12 p-0 text-center text-xl font-bold leading-none rounded-xl',
+                'border-2 border-solid bg-white outline-none transition-all duration-200',
                 'text-[#1e2824] placeholder:text-gray-300',
                 'disabled:opacity-50 disabled:cursor-not-allowed',
                 isFocused
-                  ? 'border-[#1e5038] ring-2 ring-[#1e5038]/20 shadow-md'
+                  ? 'border-[#1e5038]'
                   : hasError
-                    ? 'border-red-400 ring-2 ring-red-200'
+                    ? 'border-red-400'
                     : hasDigit
-                      ? 'border-[#708c80]/60'
-                      : 'border-gray-200 hover:border-gray-300',
+                      ? 'border-[#708c80]/70'
+                      : 'border-gray-300 hover:border-gray-400',
               )}
               style={{ caretColor: hasDigit ? '#1e5038' : 'transparent' }}
             />

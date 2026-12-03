@@ -16,6 +16,7 @@ function InvoiceContent() {
   const unpaid = searchParams.get('unpaid') === 'true';
   const dentistId = searchParams.get('dentistId');
   const month = searchParams.get('month');
+  const range = searchParams.get('range');
   const portal = usePortalContext();
 
   const [loading, setLoading] = useState(true);
@@ -50,6 +51,7 @@ function InvoiceContent() {
           const q = new URLSearchParams();
           if (dentistId) q.set('dentistId', dentistId);
           if (month && month !== 'all') q.set('month', month);
+          else if (['1m', '3m', '6m', '1y', 'all'].includes(range)) q.set('range', range);
           url = `/api/payments/unpaid-statement${q.toString() ? '?' + q.toString() : ''}`;
         }
 
@@ -110,7 +112,7 @@ function InvoiceContent() {
     return () => {
       isMounted = false;
     };
-  }, [batchId, id, unpaid, dentistId, month]);
+  }, [batchId, id, unpaid, dentistId, month, range]);
 
   if (loading || (error && portal.loading)) {
     return <InvoiceSkeleton />;

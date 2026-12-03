@@ -92,12 +92,12 @@ input, button, textarea, select {
 
 button {
   cursor: pointer;
-  border: none;
+  border: 0 solid transparent;
   background: none;
 }
 
 input, textarea {
-  border: none;
+  border: 0 solid transparent;
   outline: none;
   background: none;
 }

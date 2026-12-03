@@ -1,7 +1,8 @@
 'use client';
 import React from 'react';
 import { Icons } from './DashboardIcons';
-import MonthFilterBar from './MonthFilterBar';
+import { RangeFilterMenu } from './MonthFilterBar';
+import { PAYMENT_RANGE_OPTIONS } from '../dashboard/shared/constants';
 import { formatINR } from '../../utils/format';
 import { openInvoiceWindow } from '../../utils/appleCompat';
 
@@ -14,13 +15,16 @@ export default function BalanceCreditCard({
   creditLimit = 200000,
   monthFilter = '',
   onMonthChange,
+  rangeFilter = 'all',
+  onRangeChange,
+  periodUnpaid = null,
+  periodUnpaidCount = null,
   onDownloadPendingBill,
   variant = 'pc',
   className = '',
   style,
 }) {
   const isMobile = variant === 'mobile';
-  const currentMonthISO = new Date().toISOString().slice(0, 7);
   const unpaid = Number(totalUnpaid) || 0;
   const limit = Number(creditLimit) || 200000;
   const creditUsedPct = Math.min(100, Math.round((unpaid / limit) * 100));
@@ -28,34 +32,35 @@ export default function BalanceCreditCard({
   const barColor =
     creditUsedPct >= 90 ? '#dc2626' : creditUsedPct >= 60 ? '#d97706' : '#1e5038';
 
+  const activeRangeMeta = PAYMENT_RANGE_OPTIONS.find((o) => o.key === rangeFilter);
+  const showPeriodSummary = !monthFilter && rangeFilter && rangeFilter !== 'all' && periodUnpaid !== null;
+
   const handleDownload = () => {
     if (typeof onDownloadPendingBill === 'function') {
-      onDownloadPendingBill(monthFilter);
+      onDownloadPendingBill(monthFilter, rangeFilter);
       return;
     }
-    const query = monthFilter ? `&month=${encodeURIComponent(monthFilter)}` : '';
+    const query = monthFilter
+      ? `&month=${encodeURIComponent(monthFilter)}`
+      : (rangeFilter && rangeFilter !== 'all' ? `&range=${encodeURIComponent(rangeFilter)}` : '');
     openInvoiceWindow(`/invoice?unpaid=true${query}`);
   };
 
-  const thisMonthBtn = !monthFilter ? (
-    <button
-      type="button"
-      onClick={() => onMonthChange?.(currentMonthISO)}
-      style={{
-        background: '#e8f5ee',
-        border: '1px solid rgba(30, 80, 56, 0.2)',
-        borderRadius: '8px',
-        padding: isMobile ? '8px 12px' : '6px 10px',
-        fontSize: '0.78rem',
-        color: '#1e5038',
-        cursor: 'pointer',
-        fontWeight: 600,
-        minHeight: isMobile ? '44px' : '36px',
-      }}
-    >
-      This Month
-    </button>
-  ) : null;
+  const downloadSuffix = monthFilter
+    ? ` (${monthFilter})`
+    : (rangeFilter && rangeFilter !== 'all' && activeRangeMeta ? ` (${activeRangeMeta.short})` : '');
+
+  const filterControl = (
+    <RangeFilterMenu
+      rangeValue={rangeFilter}
+      onRangeChange={onRangeChange}
+      monthValue={monthFilter}
+      onMonthChange={onMonthChange}
+      isMobile={isMobile}
+      fullWidth={isMobile}
+      ariaLabel="Filter pending bill period"
+    />
+  );
 
   const downloadBtn = (
     <button
@@ -79,9 +84,7 @@ export default function BalanceCreditCard({
       }}
     >
       {Icons.download(14)}
-      <span>
-        Download Pending Bill{isMobile && monthFilter ? ` (${monthFilter})` : ''}
-      </span>
+      <span>Download Pending Bill{downloadSuffix}</span>
     </button>
   );
 
@@ -137,27 +140,36 @@ export default function BalanceCreditCard({
           <div style={{ fontSize: isMobile ? '0.76rem' : '0.82rem', color: '#475569', marginTop: '2px' }}>
             Across {unpaidCount} unpaid {unpaidCount === 1 ? 'order' : 'orders'} pending lab clearance
           </div>
+          {showPeriodSummary && (
+            <div
+              style={{
+                marginTop: '8px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '4px 10px',
+                borderRadius: '6px',
+                background: '#f4f8f6',
+                border: '1px solid #dce8e1',
+                fontSize: '0.76rem',
+                fontWeight: 600,
+                color: '#1e5038',
+              }}
+            >
+              Selected period ({activeRangeMeta?.label}): {formatINR(periodUnpaid)} across {periodUnpaidCount ?? 0} unpaid {(periodUnpaidCount ?? 0) === 1 ? 'order' : 'orders'}
+            </div>
+          )}
         </div>
 
         {!isMobile && (
-          <MonthFilterBar
-            id="dz-balance-month-pc"
-            value={monthFilter}
-            clearValue=""
-            clearLabel="All Unpaid"
-            label=""
-            onChange={(val) => onMonthChange?.(val)}
-            extraActions={
-              <>
-                {thisMonthBtn}
-                {downloadBtn}
-              </>
-            }
-          />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            {filterControl}
+            {downloadBtn}
+          </div>
         )}
       </div>
 
-      {/* Credit Limit Progress */}
+      {/* Credit Limit Progress — always reflects all-time active debt */}
       <div>
         <div
           style={{
@@ -189,16 +201,7 @@ export default function BalanceCreditCard({
 
       {isMobile && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <MonthFilterBar
-            id="dz-balance-month-mobile"
-            value={monthFilter}
-            clearValue=""
-            clearLabel="All Unpaid"
-            label=""
-            onChange={(val) => onMonthChange?.(val)}
-            extraActions={thisMonthBtn}
-            isMobile={true}
-          />
+          {filterControl}
           {downloadBtn}
         </div>
       )}

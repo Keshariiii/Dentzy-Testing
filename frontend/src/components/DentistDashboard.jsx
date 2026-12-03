@@ -13,6 +13,7 @@ import useDashboardUrlState from '../hooks/useDashboardUrlState';
 import EmptyState from './common/EmptyState';
 import ProductionPipeline from './common/ProductionPipeline';
 import BalanceCreditCard from './common/BalanceCreditCard';
+import { RangeFilterMenu } from './common/MonthFilterBar';
 import LabSupportBar from './common/LabSupportBar';
 import CompletedOrdersView from './dashboard/CompletedOrdersView';
 import DentistProfileView from './dashboard/DentistProfileView';
@@ -22,7 +23,7 @@ const dentzyLogo = '/dentzy-logo-v2.png';
    SVG ICON LIBRARY — shared across desktop & mobile dashboards
 ============================================================================= */
 import { Icon, Icons } from './common/DashboardIcons';
-import { TICKER_MESSAGES } from './dashboard/shared/constants';
+import { TICKER_MESSAGES, PAYMENT_RANGE_OPTIONS } from './dashboard/shared/constants';
 import TwentyFirstNoticeBar from './ui/twentyfirst-notice-bar';
 import DentistWelcomeBanner from './common/DentistWelcomeBanner';
 import TwentyFirstIconButton from './ui/twentyfirst-icon-button';
@@ -89,6 +90,10 @@ const DentistDashboard = () => {
   const [stats, setStats]             = useState(null);
   const [orders, setOrders]           = useState([]);
   const [payments, setPayments]       = useState([]);
+  const [batches, setBatches]         = useState([]);
+  const [unpaidMonth, setUnpaidMonth] = useState('');
+  const [unpaidRange, setUnpaidRange] = useState('all');
+  const [batchRange, setBatchRange]   = useState('all');
   const [ordersLoading, setOrdersLoading]     = useState(true);
   const [paymentsLoading, setPaymentsLoading] = useState(true);
   const [statsLoaded, setStatsLoaded]         = useState(false);
@@ -100,13 +105,16 @@ const DentistDashboard = () => {
 
   const fetchStats = useCallback(async () => {
     try {
-      const res = await authFetch(`${DASH_URL}/stats`);
+      const q = !unpaidMonth && unpaidRange && unpaidRange !== 'all'
+        ? `?range=${encodeURIComponent(unpaidRange)}`
+        : '';
+      const res = await authFetch(`${DASH_URL}/stats${q}`);
       if (res.ok) setStats(await res.json());
     } catch {}
     finally {
       setStatsLoaded(true);
     }
-  }, [authFetch, DASH_URL]);
+  }, [authFetch, DASH_URL, unpaidMonth, unpaidRange]);
 
   const fetchOrders = useCallback(async () => {
     setOrdersLoading(true);
@@ -123,13 +131,18 @@ const DentistDashboard = () => {
   const fetchPayments = useCallback(async () => {
     setPaymentsLoading(true);
     try {
-      const res = await authFetch(`${DASH_URL}/payments?limit=50`);
-      if (res.ok) { const d = await res.json(); setPayments(d.payments || []); }
+      const q = batchRange && batchRange !== 'all' ? `&range=${encodeURIComponent(batchRange)}` : '';
+      const res = await authFetch(`${DASH_URL}/payments?limit=50${q}`);
+      if (res.ok) {
+        const d = await res.json();
+        setPayments(d.payments || []);
+        setBatches(d.batches || []);
+      }
     } catch {}
     finally {
       setPaymentsLoading(false);
     }
-  }, [authFetch, DASH_URL]);
+  }, [authFetch, DASH_URL, batchRange]);
 
   useEffect(() => {
     if (user) fetchStats();
@@ -461,7 +474,25 @@ const DentistDashboard = () => {
         </div>
       );
     }
-    if (activeTab === 'payments') return <PaymentsTab payments={payments} loading={paymentsLoading} title="Payments & Invoices" onSelectPayment={setSelectedPayment} stats={stats} statsLoaded={statsLoaded} />;
+    if (activeTab === 'payments') {
+      return (
+        <PaymentsTab
+          payments={payments}
+          batches={batches}
+          loading={paymentsLoading}
+          title="Payments & Invoices"
+          onSelectPayment={setSelectedPayment}
+          stats={stats}
+          statsLoaded={statsLoaded}
+          unpaidMonth={unpaidMonth}
+          onUnpaidMonthChange={(m) => { setUnpaidMonth(m); if (m) setUnpaidRange(''); else setUnpaidRange('all'); }}
+          unpaidRange={unpaidRange}
+          onUnpaidRangeChange={(r) => { setUnpaidRange(r); setUnpaidMonth(''); }}
+          batchRange={batchRange}
+          onBatchRangeChange={setBatchRange}
+        />
+      );
+    }
     return null;
   };
 
@@ -528,9 +559,21 @@ const DentistDashboard = () => {
 /* =============================================================================
    PAYMENTS TABLE SUB-COMPONENT
 ============================================================================= */
-const PaymentsTab = ({ payments, loading, title, onSelectPayment, stats, statsLoaded }) => {
-  const currentMonthISO = new Date().toISOString().slice(0, 7);
-  const [statementMonth, setStatementMonth] = React.useState(currentMonthISO);
+const PaymentsTab = ({
+  payments,
+  batches = [],
+  loading,
+  title,
+  onSelectPayment,
+  stats,
+  statsLoaded,
+  unpaidMonth,
+  onUnpaidMonthChange,
+  unpaidRange,
+  onUnpaidRangeChange,
+  batchRange,
+  onBatchRangeChange,
+}) => {
   const [paySearch, setPaySearch] = React.useState('');
 
   const filteredPayments = React.useMemo(() => {
@@ -549,31 +592,16 @@ const PaymentsTab = ({ payments, loading, title, onSelectPayment, stats, statsLo
   const unpaidCount = (stats?.payments?.pending || 0) + (stats?.payments?.overdue || 0);
   const creditLimit = 200000;
 
-  // Group batch receipts
-  const batchStatements = React.useMemo(() => {
-    const map = new Map();
-    for (const p of payments) {
-      if (p.batchId) {
-        if (!map.has(p.batchId)) {
-          map.set(p.batchId, {
-            batchId: p.batchId,
-            count: 0,
-            totalAmount: 0,
-            paymentMode: p.paymentMode || '',
-            referenceNumber: p.referenceNumber || '',
-            paidAt: p.paidAt,
-          });
-        }
-        const b = map.get(p.batchId);
-        b.count += 1;
-        b.totalAmount += Number(p.amount) || 0;
-      }
-    }
-    return Array.from(map.values());
-  }, [payments]);
+  const batchLabel = PAYMENT_RANGE_OPTIONS.find((o) => o.key === batchRange)?.label || 'All Time';
+  const batchTotal = React.useMemo(
+    () => batches.reduce((sum, b) => sum + (Number(b.totalAmount) || 0), 0),
+    [batches]
+  );
 
-  const handleDownloadUnpaid = (month = statementMonth) => {
-    const query = month ? `&month=${encodeURIComponent(month)}` : '';
+  const handleDownloadUnpaid = (month = unpaidMonth, range = unpaidRange) => {
+    const query = month
+      ? `&month=${encodeURIComponent(month)}`
+      : (range && range !== 'all' ? `&range=${encodeURIComponent(range)}` : '');
     openInvoiceWindow(`/invoice?unpaid=true${query}`);
   };
 
@@ -604,65 +632,96 @@ const PaymentsTab = ({ payments, loading, title, onSelectPayment, stats, statsLo
           totalUnpaid={totalUnpaid}
           unpaidCount={unpaidCount}
           creditLimit={creditLimit}
-          monthFilter={statementMonth}
-          onMonthChange={setStatementMonth}
+          monthFilter={unpaidMonth}
+          onMonthChange={onUnpaidMonthChange}
+          rangeFilter={unpaidRange}
+          onRangeChange={onUnpaidRangeChange}
+          periodUnpaid={stats?.payments?.periodUnpaid ?? null}
+          periodUnpaidCount={stats?.payments?.periodUnpaidCount ?? null}
           onDownloadPendingBill={handleDownloadUnpaid}
           variant="pc"
         />
       )}
 
       {/* Consolidated Batch Receipts Section */}
-      {batchStatements.length > 0 && (
+      {(batches.length > 0 || batchRange !== 'all') && (
         <div style={{ marginBottom: '24px' }}>
-          <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#1a3028', marginBottom: '10px' }}>
-            Consolidated Monthly Batch Receipts
-          </h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            {batchStatements.map(b => (
-              <div key={b.batchId} style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                background: '#f8faf9',
-                border: '1px solid #e2ece6',
-                borderRadius: '8px',
-                padding: '12px 16px',
-                flexWrap: 'wrap',
-                gap: '8px',
-              }}>
-                <div>
-                  <span style={{ fontWeight: 700, fontSize: '0.85rem', color: '#1e5038', fontFamily: 'monospace' }}>
-                    {b.batchId}
-                  </span>
-                  <span style={{ fontSize: '0.8rem', color: '#555', marginLeft: '12px' }}>
-                    {b.count} {b.count === 1 ? 'order' : 'orders'} • Total: <strong>₹{b.totalAmount.toLocaleString('en-IN')}</strong>
-                    {b.paymentMode && ` • ${b.paymentMode}`}
-                    {b.referenceNumber && ` (Ref: ${b.referenceNumber})`}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleDownloadBatch(b.batchId)}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    padding: '6px 12px',
-                    background: '#ffffff',
-                    color: '#1e5038',
-                    border: '1px solid #1e5038',
-                    borderRadius: '6px',
-                    fontSize: '0.78rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {Icons.orders(13, 2.2)}
-                  Download Batch Invoice
-                </button>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '10px' }}>
+            <div>
+              <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#1a3028', margin: 0 }}>
+                Consolidated Batch Receipts
+              </h3>
+              <div style={{ fontSize: '0.78rem', color: '#708c80', marginTop: '2px' }}>
+                {batches.length} {batches.length === 1 ? 'batch' : 'batches'} in {batchLabel} • Total ₹{batchTotal.toLocaleString('en-IN')}
               </div>
-            ))}
+            </div>
+            <RangeFilterMenu
+              rangeValue={batchRange}
+              onRangeChange={onBatchRangeChange}
+              isMobile={false}
+              ariaLabel="Filter consolidated batch receipts"
+            />
           </div>
+          {batches.length === 0 ? (
+            <div style={{
+              background: '#f8faf9',
+              border: '1px solid #e2ece6',
+              borderRadius: '8px',
+              padding: '14px 16px',
+              fontSize: '0.8rem',
+              color: '#708c80',
+            }}>
+              No consolidated batch receipts found in {batchLabel}.
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {batches.map(b => (
+                <div key={b.batchId} style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  background: '#f8faf9',
+                  border: '1px solid #e2ece6',
+                  borderRadius: '8px',
+                  padding: '12px 16px',
+                  flexWrap: 'wrap',
+                  gap: '8px',
+                }}>
+                  <div>
+                    <span style={{ fontWeight: 700, fontSize: '0.85rem', color: '#1e5038', fontFamily: 'monospace' }}>
+                      {b.batchId}
+                    </span>
+                    <span style={{ fontSize: '0.8rem', color: '#555', marginLeft: '12px' }}>
+                      {b.count} {b.count === 1 ? 'order' : 'orders'} • Total: <strong>₹{b.totalAmount.toLocaleString('en-IN')}</strong>
+                      {b.paymentMode && ` • ${b.paymentMode}`}
+                      {b.referenceNumber && ` (Ref: ${b.referenceNumber})`}
+                      {b.paidAt && ` • ${formatDate(b.paidAt)}`}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadBatch(b.batchId)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '6px 12px',
+                      background: '#ffffff',
+                      color: '#1e5038',
+                      border: '1px solid #1e5038',
+                      borderRadius: '6px',
+                      fontSize: '0.78rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {Icons.orders(13, 2.2)}
+                    Download Batch Invoice
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

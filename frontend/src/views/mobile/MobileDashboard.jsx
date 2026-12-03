@@ -31,6 +31,7 @@ import { openInvoiceWindow } from '../../utils/appleCompat';
 import './MobileDashboard.css';
 import ProductionPipeline from '../../components/common/ProductionPipeline';
 import BalanceCreditCard from '../../components/common/BalanceCreditCard';
+import { RangeFilterMenu } from '../../components/common/MonthFilterBar';
 import LabSupportBar from '../../components/common/LabSupportBar';
 import CompletedOrdersView from '../../components/dashboard/CompletedOrdersView';
 import DentistProfileView from '../../components/dashboard/DentistProfileView';
@@ -42,7 +43,7 @@ import DentzySearchBar from '../../components/common/DentzySearchBar';
    ICONS — shared across desktop & mobile dashboards
 ============================================================ */
 import { Icon, Icons } from '../../components/common/DashboardIcons';
-import { TICKER_MESSAGES } from '../../components/dashboard/shared/constants';
+import { TICKER_MESSAGES, PAYMENT_RANGE_OPTIONS } from '../../components/dashboard/shared/constants';
 import TwentyFirstNoticeBar from '../../components/ui/twentyfirst-notice-bar';
 import DentistWelcomeBanner from '../../components/common/DentistWelcomeBanner';
 import { triggerBirthdayConfettiOnce } from '../../utils/birthdayConfetti';
@@ -93,6 +94,7 @@ const MobileDashboard = () => {
   const [stats,       setStats]       = useState(null);
   const [orders,      setOrders]      = useState([]);
   const [payments,    setPayments]    = useState([]);
+  const [batches,     setBatches]     = useState([]);
   const [ordersLoading, setOrdersLoading]     = useState(true);
   const [paymentsLoading, setPaymentsLoading] = useState(true);
   const [statsLoaded, setStatsLoaded]         = useState(false);
@@ -101,8 +103,9 @@ const MobileDashboard = () => {
   const [selectedPayment, setSelectedPayment] = useState(null);
   const [statementModal, setStatementModal]   = useState(null);
   const [confirmLogout, setConfirmLogout]     = useState(false);
-  const currentMonthISO = new Date().toISOString().slice(0, 7);
-  const [unpaidMonthFilter, setUnpaidMonthFilter] = useState(currentMonthISO);
+  const [unpaidMonthFilter, setUnpaidMonthFilter] = useState('');
+  const [unpaidRangeFilter, setUnpaidRangeFilter] = useState('all');
+  const [batchRangeFilter, setBatchRangeFilter]   = useState('all');
   // Notice bar state
   const [noticeData, setNoticeData] = useState({ enabled: true, messages: TICKER_MESSAGES });
 
@@ -139,14 +142,17 @@ const MobileDashboard = () => {
   const fetchStats = useCallback(async () => {
     setError(null);
     try {
-      const res = await authFetch(`${DASH_URL}/stats`);
+      const q = !unpaidMonthFilter && unpaidRangeFilter && unpaidRangeFilter !== 'all'
+        ? `?range=${encodeURIComponent(unpaidRangeFilter)}`
+        : '';
+      const res = await authFetch(`${DASH_URL}/stats${q}`);
       if (res.ok) setStats(await res.json());
       else setError('Failed to load stats');
     } catch { setError('Network error while loading stats'); }
     finally {
       setStatsLoaded(true);
     }
-  }, [authFetch, DASH_URL]);
+  }, [authFetch, DASH_URL, unpaidMonthFilter, unpaidRangeFilter]);
 
   const fetchOrders = useCallback(async () => {
     setOrdersLoading(true);
@@ -166,14 +172,19 @@ const MobileDashboard = () => {
     setPaymentsLoading(true);
     setError(null);
     try {
-      const res = await authFetch(`${DASH_URL}/payments?limit=50`);
-      if (res.ok) { const d = await res.json(); setPayments(d.payments || []); }
+      const q = batchRangeFilter && batchRangeFilter !== 'all' ? `&range=${encodeURIComponent(batchRangeFilter)}` : '';
+      const res = await authFetch(`${DASH_URL}/payments?limit=50${q}`);
+      if (res.ok) {
+        const d = await res.json();
+        setPayments(d.payments || []);
+        setBatches(d.batches || []);
+      }
       else setError('Failed to load payments');
     } catch { setError('Network error while loading payments'); }
     finally {
       setPaymentsLoading(false);
     }
-  }, [authFetch, DASH_URL]);
+  }, [authFetch, DASH_URL, batchRangeFilter]);
 
   useEffect(() => {
     if (user) fetchStats();
@@ -506,27 +517,8 @@ const MobileDashboard = () => {
     const totalUnpaid = stats?.payments?.totalUnpaid || 0;
     const unpaidCount = (stats?.payments?.pending || 0) + (stats?.payments?.overdue || 0);
     const creditLimit = 200000;
-
-    // Batch groups
-    const batchMap = new Map();
-    data.forEach(p => {
-      if (p.batchId && (p.paymentStatus === 'Paid' || p.status === 'Paid')) {
-        if (!batchMap.has(p.batchId)) {
-          batchMap.set(p.batchId, {
-            batchId: p.batchId,
-            count: 0,
-            totalAmount: 0,
-            paymentMode: p.paymentMode || '',
-            referenceNumber: p.referenceNumber || '',
-            paidAt: p.paidAt || '',
-          });
-        }
-        const g = batchMap.get(p.batchId);
-        g.count += 1;
-        g.totalAmount += Number(p.amount) || Number(p.paymentAmount) || 0;
-      }
-    });
-    const batchGroups = Array.from(batchMap.values());
+    const batchLabel = PAYMENT_RANGE_OPTIONS.find((o) => o.key === batchRangeFilter)?.label || 'All Time';
+    const batchTotal = batches.reduce((sum, b) => sum + (Number(b.totalAmount) || 0), 0);
 
     const modeBadge = (mode) => <DentzyStatusPill type="mode" status={mode} />;
 
@@ -552,18 +544,26 @@ const MobileDashboard = () => {
             unpaidCount={unpaidCount}
             creditLimit={creditLimit}
             monthFilter={unpaidMonthFilter}
-            onMonthChange={setUnpaidMonthFilter}
-            onDownloadPendingBill={(month) => {
-              const query = month ? `?month=${encodeURIComponent(month)}` : '';
-              const fallback = month ? `/invoice?unpaid=true&month=${encodeURIComponent(month)}` : '/invoice?unpaid=true';
-              openStatementModal(`/api/payments/unpaid-statement${query}`, fallback);
+            onMonthChange={(m) => { setUnpaidMonthFilter(m); if (m) setUnpaidRangeFilter(''); else setUnpaidRangeFilter('all'); }}
+            rangeFilter={unpaidRangeFilter}
+            onRangeChange={(r) => { setUnpaidRangeFilter(r); setUnpaidMonthFilter(''); }}
+            periodUnpaid={stats?.payments?.periodUnpaid ?? null}
+            periodUnpaidCount={stats?.payments?.periodUnpaidCount ?? null}
+            onDownloadPendingBill={(month, range) => {
+              const query = month
+                ? `?month=${encodeURIComponent(month)}`
+                : (range && range !== 'all' ? `?range=${encodeURIComponent(range)}` : '');
+              const fallbackQuery = month
+                ? `&month=${encodeURIComponent(month)}`
+                : (range && range !== 'all' ? `&range=${encodeURIComponent(range)}` : '');
+              openStatementModal(`/api/payments/unpaid-statement${query}`, `/invoice?unpaid=true${fallbackQuery}`);
             }}
             variant="mobile"
           />
         )}
 
-        {/* Consolidated Monthly Batch Receipts */}
-        {batchGroups.length > 0 && (
+        {/* Consolidated Batch Receipts */}
+        {(batches.length > 0 || batchRangeFilter !== 'all') && (
           <div style={{
             background: '#ffffff',
             border: '1px solid #e2ece6',
@@ -572,66 +572,87 @@ const MobileDashboard = () => {
             marginBottom: '14px',
             boxShadow: '0 2px 8px rgba(30, 80, 56, 0.04)',
           }}>
-            <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#1a3028', marginBottom: '10px' }}>
-              Consolidated Monthly Batch Receipts
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '10px' }}>
+              <div>
+                <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#1a3028' }}>
+                  Consolidated Batch Receipts
+                </div>
+                <div style={{ fontSize: '0.72rem', color: '#708c80', marginTop: '2px' }}>
+                  {batches.length} {batches.length === 1 ? 'batch' : 'batches'} in {batchLabel} • {formatINR(batchTotal)}
+                </div>
+              </div>
+              <RangeFilterMenu
+                rangeValue={batchRangeFilter}
+                onRangeChange={setBatchRangeFilter}
+                isMobile={true}
+                ariaLabel="Filter consolidated batch receipts"
+              />
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {batchGroups.map(bg => (
-                <div
-                  key={bg.batchId}
-                  style={{
-                    padding: '10px 12px',
-                    background: '#f8faf9',
-                    border: '1px solid #e8f0ec',
-                    borderRadius: '8px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '8px',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
-                    <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '0.78rem', color: '#1e5038', background: '#eaf3ee', padding: '2px 6px', borderRadius: '4px' }}>
-                      {bg.batchId}
-                    </span>
-                    <strong style={{ fontSize: '0.85rem', color: '#1a3028' }}>
-                      ₹{bg.totalAmount.toLocaleString('en-IN')}
-                    </strong>
-                  </div>
-                  <div style={{ fontSize: '0.72rem', color: '#666' }}>
-                    {bg.count} {bg.count === 1 ? 'order' : 'orders'}
-                    {bg.paymentMode && ` • Mode: ${bg.paymentMode}`}
-                    {bg.referenceNumber && ` (Ref: ${bg.referenceNumber})`}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      openStatementModal(
-                        `/api/payments/batch/${encodeURIComponent(bg.batchId)}`,
-                        `/invoice?batchId=${encodeURIComponent(bg.batchId)}`
-                      )
-                    }
+            {batches.length === 0 ? (
+              <div style={{ fontSize: '0.78rem', color: '#708c80', padding: '10px', textAlign: 'center', background: '#f8faf9', borderRadius: '8px' }}>
+                No consolidated batch receipts found in {batchLabel}.
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {batches.map(bg => (
+                  <div
+                    key={bg.batchId}
                     style={{
-                      width: '100%',
-                      background: '#ffffff',
-                      border: '1px solid #c2dcd0',
-                      borderRadius: '6px',
-                      padding: '7px 10px',
-                      fontSize: '0.76rem',
-                      fontWeight: 600,
-                      color: '#1e5038',
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '5px',
+                      padding: '10px 12px',
+                      background: '#f8faf9',
+                      border: '1px solid #e8f0ec',
+                      borderRadius: '8px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '8px',
                     }}
                   >
-                    {Icons.orders(13, 2.2)}
-                    Download Batch Invoice
-                  </button>
-                </div>
-              ))}
-            </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
+                      <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '0.78rem', color: '#1e5038', background: '#eaf3ee', padding: '2px 6px', borderRadius: '4px' }}>
+                        {bg.batchId}
+                      </span>
+                      <strong style={{ fontSize: '0.85rem', color: '#1a3028' }}>
+                        ₹{bg.totalAmount.toLocaleString('en-IN')}
+                      </strong>
+                    </div>
+                    <div style={{ fontSize: '0.72rem', color: '#666' }}>
+                      {bg.count} {bg.count === 1 ? 'order' : 'orders'}
+                      {bg.paymentMode && ` • Mode: ${bg.paymentMode}`}
+                      {bg.referenceNumber && ` (Ref: ${bg.referenceNumber})`}
+                      {bg.paidAt && ` • ${formatDate(bg.paidAt)}`}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openStatementModal(
+                          `/api/payments/batch/${encodeURIComponent(bg.batchId)}`,
+                          `/invoice?batchId=${encodeURIComponent(bg.batchId)}`
+                        )
+                      }
+                      style={{
+                        width: '100%',
+                        minHeight: '44px',
+                        background: '#ffffff',
+                        border: '1px solid #c2dcd0',
+                        borderRadius: '6px',
+                        padding: '7px 10px',
+                        fontSize: '0.76rem',
+                        fontWeight: 600,
+                        color: '#1e5038',
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '5px',
+                      }}
+                    >
+                      {Icons.orders(13, 2.2)}
+                      Download Batch Invoice
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
         <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '8px', padding: '10px 14px', marginBottom: '14px', fontSize: '0.78rem', color: '#166534', lineHeight: 1.4 }}>

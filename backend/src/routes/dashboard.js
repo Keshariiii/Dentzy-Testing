@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { validate } from '../middleware/validate.js';
 import { verifyUser } from '../middleware/auth.js';
 import { updateOrderSchema } from '../validators/dashboard.js';
-import { now } from '../utils/id.js';
+import { now, parseRangeParam } from '../utils/id.js';
 import logger, { auditLog } from '../utils/logger.js';
 import { calculateOrderAmount } from '../utils/pricing.js';
 import { escapeLike } from '../utils/roles.js';
@@ -26,9 +26,13 @@ const ORDER_SORT_MAP = {
 // GET /api/dashboard/stats
 dashboard.get('/stats', async (c) => {
   const userId = c.get('user').id;
+  const parsedRange = parseRangeParam(c.req.query('range'));
+  if (!parsedRange.valid) {
+    return c.json({ message: 'Invalid range filter. Allowed: 1m, 3m, 6m, 1y, all.' }, 400);
+  }
   try {
-    // ponytail: batch both stats queries into a single D1 round-trip
-    const [orderRes, paymentRes] = await c.env.DB.batch([
+    // ponytail: batch stats queries into a single D1 round-trip; totalUnpaid always stays all-time
+    const batchQueries = [
       c.env.DB.prepare(`
         SELECT
           COUNT(CASE WHEN status != 'Cancelled' THEN 1 END) as total,
@@ -46,13 +50,35 @@ dashboard.get('/stats', async (c) => {
           COALESCE(SUM(CASE WHEN status IN ('Pending','Overdue') THEN amount ELSE 0 END), 0) as totalUnpaid
         FROM payments WHERE ownerId = ?
       `).bind(userId),
-    ]);
+    ];
+    if (parsedRange.cutoffISO) {
+      batchQueries.push(
+        c.env.DB.prepare(`
+          SELECT
+            COALESCE(SUM(CASE WHEN status IN ('Pending','Overdue') AND createdAt >= ? THEN amount ELSE 0 END), 0) as periodUnpaid,
+            COALESCE(SUM(CASE WHEN status IN ('Pending','Overdue') AND createdAt >= ? THEN 1 ELSE 0 END), 0) as periodUnpaidCount
+          FROM payments WHERE ownerId = ?
+        `).bind(parsedRange.cutoffISO, parsedRange.cutoffISO, userId)
+      );
+    }
+
+    const [orderRes, paymentRes, periodRes] = await c.env.DB.batch(batchQueries);
     const orderStats = orderRes.results[0];
     const paymentStats = paymentRes.results[0];
+    const periodStats = periodRes?.results?.[0];
 
     return c.json({
       orders: { total: orderStats.total, pending: orderStats.pending, inProgress: orderStats.inProgress, completed: orderStats.completed },
-      payments: { total: paymentStats.total, paid: paymentStats.paid, pending: paymentStats.pending, overdue: paymentStats.overdue, totalUnpaid: paymentStats.totalUnpaid },
+      payments: {
+        total: paymentStats.total,
+        paid: paymentStats.paid,
+        pending: paymentStats.pending,
+        overdue: paymentStats.overdue,
+        totalUnpaid: paymentStats.totalUnpaid,
+        periodUnpaid: periodStats ? periodStats.periodUnpaid : paymentStats.totalUnpaid,
+        periodUnpaidCount: periodStats ? periodStats.periodUnpaidCount : (paymentStats.pending + paymentStats.overdue),
+        range: parsedRange.range,
+      },
     });
   } catch (error) {
     logger.error('Dashboard stats error', { error: error.message, userId });
@@ -211,9 +237,13 @@ dashboard.delete('/orders/:id', async (c) => {
   }
 });
 
-// GET /api/dashboard/payments — returns lab orders with payment status
+// GET /api/dashboard/payments — returns lab orders with payment status + SQL-grouped paid batches
 dashboard.get('/payments', async (c) => {
   const userId = c.get('user').id;
+  const parsedRange = parseRangeParam(c.req.query('range'));
+  if (!parsedRange.valid) {
+    return c.json({ message: 'Invalid range filter. Allowed: 1m, 3m, 6m, 1y, all.' }, 400);
+  }
   try {
     const status = c.req.query('status');
     const search = c.req.query('search');
@@ -238,9 +268,34 @@ dashboard.get('/payments', async (c) => {
     sql += ' ORDER BY o.createdAt DESC LIMIT ?';
     params.push(limit);
 
-    const { results } = await c.env.DB.prepare(sql).bind(...params).all();
+    // ponytail: aggregate paid batches in SQL so 6m/1y views never pull thousands of rows
+    let batchSql = `SELECT p.batchId,
+       COUNT(*) as count,
+       COALESCE(SUM(p.amount), 0) as totalAmount,
+       MAX(COALESCE(p.paymentMode, '')) as paymentMode,
+       MAX(COALESCE(p.referenceNumber, '')) as referenceNumber,
+       MAX(COALESCE(p.paidAt, p.updatedAt, p.createdAt)) as paidAt
+       FROM payments p
+       LEFT JOIN lab_orders o ON p.caseId = o.caseId AND p.ownerId = o.ownerId
+       WHERE p.ownerId = ?
+         AND p.batchId IS NOT NULL AND p.batchId != ''
+         AND p.status = 'Paid'
+         AND COALESCE(o.status, '') != 'Cancelled'`;
+    const batchParams = [userId];
+    if (parsedRange.cutoffISO) {
+      batchSql += ' AND COALESCE(p.paidAt, p.updatedAt, p.createdAt) >= ?';
+      batchParams.push(parsedRange.cutoffISO);
+    }
+    batchSql += ' GROUP BY p.batchId ORDER BY paidAt DESC LIMIT 100';
+
+    const [payRes, batchRes] = await c.env.DB.batch([
+      c.env.DB.prepare(sql).bind(...params),
+      c.env.DB.prepare(batchSql).bind(...batchParams),
+    ]);
+
     return c.json({
-      payments: results.map(r => {
+      range: parsedRange.range,
+      payments: (payRes.results || []).map(r => {
         let effAmount = Number(r.amount) || 0;
         if (effAmount <= 0) {
           const calc = calculateOrderAmount(r);
@@ -252,6 +307,14 @@ dashboard.get('/payments', async (c) => {
           amount: effAmount,
         };
       }),
+      batches: (batchRes.results || []).map(b => ({
+        batchId: b.batchId,
+        count: Number(b.count) || 0,
+        totalAmount: Number(b.totalAmount) || 0,
+        paymentMode: b.paymentMode || '',
+        referenceNumber: b.referenceNumber || '',
+        paidAt: b.paidAt || null,
+      })),
     });
   } catch (error) {
     logger.error('Dashboard payments error', { error: error.message });
