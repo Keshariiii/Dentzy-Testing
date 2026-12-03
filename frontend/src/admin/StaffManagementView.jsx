@@ -25,6 +25,17 @@ const SUB_VIEWS = [
   { key: 'metrics', label: 'Metrics' },
 ];
 
+const matchesStaffQuery = (s, query, includeEmployeeId = true) => {
+  const q = (query || '').trim().toLowerCase();
+  if (!q) return true;
+  return (
+    (s.displayName || '').toLowerCase().includes(q) ||
+    (s.username || '').toLowerCase().includes(q) ||
+    (s.designation || '').toLowerCase().includes(q) ||
+    (includeEmployeeId && String(s.employeeId || '').toLowerCase().includes(q))
+  );
+};
+
 const StaffManagementView = ({
   authFetch, ADMIN_API, showToast,
   staffList, loadingStaff, staffSearch, setStaffSearch,
@@ -36,6 +47,9 @@ const StaffManagementView = ({
   const setSubView = onSubViewChange || setInternalSubView;
   const [activeDesignation, setActiveDesignation] = useState(null);
   const [staffStatusFilter, setStaffStatusFilter] = useState('active'); // 'active' | 'inactive'
+  const [attendanceSearch, setAttendanceSearch] = useState('');
+  const [inventorySearch, setInventorySearch] = useState('');
+  const [metricsSearch, setMetricsSearch] = useState('');
 
   // Ponytail: ensure staff list is fetched whenever StaffManagementView mounts or subView is members
   useEffect(() => {
@@ -346,13 +360,46 @@ const StaffManagementView = ({
   // ── Designation Groups (strictly Active Staff when in Active Staff tab) ─
   const designationGroups = useMemo(() => {
     const groups = {};
-    statusFilteredStaff.forEach(s => {
-      const d = s.designation || 'Unassigned';
-      if (!groups[d]) groups[d] = [];
-      groups[d].push(s);
-    });
+    statusFilteredStaff
+      .filter(s => matchesStaffQuery(s, staffSearch))
+      .forEach(s => {
+        const d = s.designation || 'Unassigned';
+        if (!groups[d]) groups[d] = [];
+        groups[d].push(s);
+      });
     return groups;
-  }, [statusFilteredStaff]);
+  }, [statusFilteredStaff, staffSearch]);
+
+  const activeAttendanceStaff = useMemo(
+    () => (staffList || []).filter(s => s.status === 'active'),
+    [staffList]
+  );
+
+  const filteredAttendanceStaff = useMemo(
+    () => activeAttendanceStaff.filter(s => matchesStaffQuery(s, attendanceSearch)),
+    [activeAttendanceStaff, attendanceSearch]
+  );
+
+  const filteredInventory = useMemo(() => {
+    const q = inventorySearch.trim().toLowerCase();
+    if (!q) return inventory;
+    return inventory.filter(item =>
+      (item.item_name || '').toLowerCase().includes(q) ||
+      (item.unit || '').toLowerCase().includes(q)
+    );
+  }, [inventory, inventorySearch]);
+
+  const rankedActiveLeaderboard = useMemo(
+    () => (metrics?.leaderboard || [])
+      .filter(s => s.status === 'active')
+      .map((s, idx) => ({ ...s, _rank: idx + 1 })),
+    [metrics]
+  );
+
+  const filteredLeaderboard = useMemo(
+    () => rankedActiveLeaderboard.filter(s => matchesStaffQuery(s, metricsSearch, false)),
+    [rankedActiveLeaderboard, metricsSearch]
+  );
 
   /* ── Shared Styles ─────────────────────────────────────────────────────── */
   const inputStyle = {
@@ -526,10 +573,7 @@ const StaffManagementView = ({
                 {activeDesignation} ({(designationGroups[activeDesignation] || []).length})
               </h3>
               <div style={{ display: 'grid', gap: '12px' }}>
-                {(designationGroups[activeDesignation] || []).filter(s =>
-                  (s.displayName || '').toLowerCase().includes((staffSearch || '').toLowerCase()) ||
-                  (s.username || '').toLowerCase().includes((staffSearch || '').toLowerCase())
-                ).map(s => (
+                {(designationGroups[activeDesignation] || []).map(s => (
                   <DentzyRowCard
                     key={s.id}
                     avatarText={s.displayName || 'S'}
@@ -576,8 +620,17 @@ const StaffManagementView = ({
       {/* ── ATTENDANCE ──────────────────────────────────── */}
       {subView === 'attendance' && (
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
             <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#1a3028' }}>Staff Attendance</h3>
+            {!selectedStaffForHistory && (
+              <DentzySearchBar
+                placeholder="Search staff..."
+                value={attendanceSearch}
+                onChange={(e) => setAttendanceSearch(e.target.value)}
+                onClear={() => setAttendanceSearch('')}
+                style={{ maxWidth: '300px' }}
+              />
+            )}
           </div>
 
           {selectedStaffForHistory ? (
@@ -621,9 +674,11 @@ const StaffManagementView = ({
             <StaffRowSkeleton count={5} />
           ) : attendanceLoading ? (
             <AttendanceRowsSkeleton count={6} />
+          ) : activeAttendanceStaff.length > 0 && filteredAttendanceStaff.length === 0 ? (
+            <EmptyState compact variant="search" message="No matching staff members." />
           ) : (
             <div style={{ display: 'grid', gap: '12px' }}>
-              {(staffList || []).filter(s => s.status === 'active').map(s => (
+              {filteredAttendanceStaff.map(s => (
                 <DentzyRowCard
                   key={s.id}
                   avatarText={s.displayName || 'S'}
@@ -659,8 +714,17 @@ const StaffManagementView = ({
       {/* ── INVENTORY ──────────────────────────────────── */}
       {subView === 'inventory' && (
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-            <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#1a3028' }}>Inventory</h3>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', flex: 1 }}>
+              <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#1a3028' }}>Inventory</h3>
+              <DentzySearchBar
+                placeholder="Search inventory items..."
+                value={inventorySearch}
+                onChange={(e) => setInventorySearch(e.target.value)}
+                onClear={() => setInventorySearch('')}
+                style={{ maxWidth: '280px' }}
+              />
+            </div>
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
               <TwentyFirstIconButton
                 icon={Ico.plus ? Ico.plus(18) : null}
@@ -682,9 +746,11 @@ const StaffManagementView = ({
               message="No inventory items yet."
               subtext='Click "+ Add Item" to track materials.'
             />
+          ) : filteredInventory.length === 0 ? (
+            <EmptyState compact variant="search" message="No matching inventory items." />
           ) : (
             <div style={{ display: 'grid', gap: '10px' }}>
-              {inventory.map(item => (
+              {filteredInventory.map(item => (
                 <DentzyCard key={item.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '15px 20px', flexWrap: 'wrap', gap: '10px' }}>
                   <div>
                     <div style={{ fontWeight: 600, fontSize: '0.92rem', color: '#1a1a1a' }}>{item.item_name}</div>
@@ -734,31 +800,42 @@ const StaffManagementView = ({
       {/* ── METRICS / LEADERBOARD ──────────────────────── */}
       {subView === 'metrics' && (
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
             <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#1a3028' }}>Staff Leaderboard</h3>
-            <input type="month" value={metricsMonth} placeholder="Select Month" data-empty={!metricsMonth} onClick={safeShowPicker} onChange={e => setMetricsMonth(e.target.value)}
-              style={{ ...inputStyle, width: 'auto', maxWidth: '180px', cursor: 'pointer' }} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <DentzySearchBar
+                placeholder="Search staff..."
+                value={metricsSearch}
+                onChange={(e) => setMetricsSearch(e.target.value)}
+                onClear={() => setMetricsSearch('')}
+                style={{ maxWidth: '260px' }}
+              />
+              <input type="month" value={metricsMonth} placeholder="Select Month" data-empty={!metricsMonth} onClick={safeShowPicker} onChange={e => setMetricsMonth(e.target.value)}
+                style={{ ...inputStyle, width: 'auto', maxWidth: '180px', cursor: 'pointer' }} />
+            </div>
           </div>
 
           {loadingMetrics ? (
             <div className="ad-loading"><div className="ad-skeleton-list">{[1,2,3].map(i => <div key={i} className="ad-skeleton-card"/>)}</div></div>
           ) : !metrics?.leaderboard?.length ? (
             <EmptyState compact variant="generic" message="No data for this month." />
+          ) : rankedActiveLeaderboard.length > 0 && filteredLeaderboard.length === 0 ? (
+            <EmptyState compact variant="search" message="No matching staff in leaderboard." />
           ) : (
             <div style={{ display: 'grid', gap: '12px' }}>
-              {metrics.leaderboard.filter(s => s.status === 'active').map((s, i) => (
+              {filteredLeaderboard.map((s) => (
                 <DentzyCard key={s.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '15px 20px', flexWrap: 'wrap', gap: '10px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                     <div style={{
                       width: '36px', height: '36px', borderRadius: '50%',
-                      background: i === 0 ? '#fef9c3' : '#e8f5ee',
+                      background: s._rank === 1 ? '#fef9c3' : '#e8f5ee',
                       display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      fontWeight: 800, color: i === 0 ? '#92400e' : '#1e5038', fontSize: '0.88rem',
-                    }}>#{i + 1}</div>
+                      fontWeight: 800, color: s._rank === 1 ? '#92400e' : '#1e5038', fontSize: '0.88rem',
+                    }}>#{s._rank}</div>
                     <div>
                       <div style={{ fontWeight: 600, fontSize: '0.92rem', color: '#1a1a1a', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                         <span>{s.displayName}</span>
-                        {i === 0 && s.casesProcessed > 0 && (
+                        {s._rank === 1 && s.casesProcessed > 0 && (
                           <DentzyStatusPill type="priority" status="High" label="Staff of the Month" />
                         )}
                       </div>

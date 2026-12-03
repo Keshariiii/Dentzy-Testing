@@ -60,3 +60,34 @@ describe('Admin Mobile search bar placement', () => {
     assert.match(paymentsSection, /<DentzySearchBar/);
   });
 });
+
+describe('Admin Staff Management (Members, Inventory, Attendance, Metrics) & Staff Portal', () => {
+  it('renders DentzySearchBar in members, attendance, inventory, and metrics', () => {
+    const src = readSrc('admin/StaffManagementView.jsx');
+    const membersSection = src.slice(src.indexOf("{subView === 'members'"), src.indexOf("{subView === 'attendance'"));
+    const attendanceSection = src.slice(src.indexOf("{subView === 'attendance'"), src.indexOf("{subView === 'inventory'"));
+    const inventorySection = src.slice(src.indexOf("{subView === 'inventory'"), src.indexOf("{subView === 'metrics'"));
+    const metricsSection = src.slice(src.indexOf("{subView === 'metrics'"), src.indexOf('CREATE STAFF MODAL'));
+
+    assert.ok(membersSection.length > 0 && attendanceSection.length > 0 && inventorySection.length > 0 && metricsSection.length > 0);
+    assert.match(membersSection, /<DentzySearchBar/);
+    assert.match(attendanceSection, /<DentzySearchBar/);
+    assert.match(inventorySection, /<DentzySearchBar/);
+    assert.match(metricsSection, /<DentzySearchBar/);
+
+    const designationGroupsBlock = src.slice(src.indexOf('const designationGroups = useMemo'), src.indexOf('/* ── Shared Styles'));
+    assert.match(designationGroupsBlock, /staffSearch/);
+  });
+
+  it('keeps Staff Portal dashboards untouched (no navbar search)', () => {
+    for (const file of [
+      'staff/designations/ReceptionistStaffDashboard.jsx',
+      'staff/designations/DeliveryStaffDashboard.jsx',
+      'staff/common/ProductionStaffView.jsx',
+    ]) {
+      const src = readSrc(file);
+      assert.doesNotMatch(src, /<PortalNavbar[\s\S]*?search=\{\{/);
+      assert.match(src, /<DentzySearchBar/);
+    }
+  });
+});
