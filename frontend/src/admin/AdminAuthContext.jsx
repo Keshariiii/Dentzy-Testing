@@ -124,6 +124,7 @@ export const AdminAuthProvider = ({ children }) => {
       localStorage.removeItem('dentzy_staff_info');
       localStorage.removeItem('dentzy_staff_token');
       localStorage.removeItem('dentzy_staff_jwt');
+      localStorage.removeItem('dentzy_offline_queue');
     }
     setAdmin(null);
   }, []);

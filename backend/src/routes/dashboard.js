@@ -5,6 +5,7 @@ import { updateOrderSchema } from '../validators/dashboard.js';
 import { now } from '../utils/id.js';
 import logger, { auditLog } from '../utils/logger.js';
 import { calculateOrderAmount } from '../utils/pricing.js';
+import { escapeLike } from '../utils/roles.js';
 import { safeWait } from '../utils/worker.js';
 
 const dashboard = new Hono();
@@ -85,8 +86,9 @@ dashboard.get('/orders', async (c) => {
 
     if (status && status !== 'all') { sql += ' AND o.status = ?'; params.push(status); }
     if (search) {
-      sql += ' AND (o.patientName LIKE ? OR o.caseId LIKE ?)';
-      params.push(`%${search}%`, `%${search}%`);
+      const escapedSearch = escapeLike(search);
+      sql += " AND (o.patientName LIKE ? ESCAPE '\\' OR o.caseId LIKE ? ESCAPE '\\')";
+      params.push(`%${escapedSearch}%`, `%${escapedSearch}%`);
     }
     sql += ` ORDER BY ${sortCol} ${order} LIMIT ?`;
     params.push(limit);
@@ -229,8 +231,9 @@ dashboard.get('/payments', async (c) => {
 
     if (status && status !== 'all') { sql += " AND COALESCE(p.status, 'Pending') = ?"; params.push(status); }
     if (search) {
-      sql += ' AND (o.patientName LIKE ? OR o.caseId LIKE ?)';
-      params.push(`%${search}%`, `%${search}%`);
+      const escapedSearch = escapeLike(search);
+      sql += " AND (o.patientName LIKE ? ESCAPE '\\' OR o.caseId LIKE ? ESCAPE '\\')";
+      params.push(`%${escapedSearch}%`, `%${escapedSearch}%`);
     }
     sql += ' ORDER BY o.createdAt DESC LIMIT ?';
     params.push(limit);

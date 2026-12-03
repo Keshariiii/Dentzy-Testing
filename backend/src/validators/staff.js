@@ -30,13 +30,30 @@ export const staffVerifyEmailSchema = z.object({
   otpToken: z.string().trim().min(1, 'Verification session token is required.'),
 });
 
+export const staffCreateOrderSchema = z.object({
+  dentistId: z.string().min(1, 'Dentist is required.'),
+  patientName: z.string().trim().min(1, 'Patient name is required.').max(120, 'Patient name must be 120 characters or less.'),
+  serviceType: z.enum(['Crown', 'Bridge', 'Denture', 'Implant', 'Veneer', 'Retainer', 'Other']).optional().default('Other'),
+  priority: z.enum(['Low', 'Normal', 'High', 'Urgent']).optional().default('Normal'),
+  dueDate: z.union([z.string().max(40), z.null()]).optional().default(null),
+  amount: z.coerce.number().finite('Amount must be a finite number.').min(0, 'Amount cannot be negative.').max(10000000, 'Amount exceeds maximum limit.').optional().default(0),
+  notes: z.string().max(2000, 'Notes must be 2000 characters or less.').optional().default(''),
+  teeth_data: z.union([z.string().max(4000, 'Teeth data is too large.'), z.array(z.any()).max(64, 'Too many teeth entries.')]).optional(),
+  teeth: z.array(z.any()).max(64, 'Too many teeth entries.').optional(),
+  restoration_type: z.string().max(100).optional(),
+  service_category: z.string().max(100).optional(),
+  is_urgent: z.union([z.boolean(), z.number()]).optional(),
+  productId: z.string().max(60).optional(),
+  assigned_department: z.string().max(50).optional(),
+  assigned_staff_id: z.string().trim().max(100).optional().nullable(),
+});
+
 export const staffUpdateOrderSchema = z.object({
-  status: z.enum(['Pending', 'In Progress', 'Completed', 'Cancelled']).optional(),
-  stage: z.enum(['received', 'design', 'production', 'qc', 'dispatched', 'completed']).optional(),
+  status: z.enum(['Pending', 'In Progress', 'Completed']).optional(),
   priority: z.enum(['Low', 'Normal', 'High', 'Urgent']).optional(),
   dueDate: z.union([z.string().max(40), z.null()]).optional(),
   notes: z.string().max(2000).optional(),
-});
+}).strict();
 
 export const staffPaymentUpdateSchema = z.object({
   status: z.enum(['Pending', 'Paid', 'Overdue', 'Cancelled']),

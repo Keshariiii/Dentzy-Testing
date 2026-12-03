@@ -385,6 +385,13 @@ describe('Security Hardening Regression Suite', () => {
     }, devCtx.env);
     assert.equal(enumRes.status, 200);
     const enumBody = await enumRes.json();
-    assert.equal(enumBody.otpToken, undefined);
+    assert.equal(typeof enumBody.otpToken, 'string');
+    assert.ok(enumBody.otpToken.length > 0);
+    const dummyVerify = await app.request('/api/auth/forgot-password/verify-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'pending@dentzy.in', otp: '123456', otpToken: enumBody.otpToken }),
+    }, devCtx.env);
+    assert.equal(dummyVerify.status, 400);
   });
 });

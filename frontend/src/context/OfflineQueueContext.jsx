@@ -22,6 +22,9 @@ import { apiFetch } from '../api/client';
 const OfflineQueueContext = createContext(null);
 
 const STORAGE_KEY = 'dentzy_offline_queue';
+const SENSITIVE_URL_PARTS = ['/login', '/register', '/forgot-password', '/change-password', '/profile'];
+const isSensitiveUrl = (url) =>
+  typeof url === 'string' && SENSITIVE_URL_PARTS.some((part) => url.toLowerCase().includes(part));
 
 export const OfflineQueueProvider = ({ children }) => {
   const [isOnline, setIsOnline] = useState(true);
@@ -37,7 +40,12 @@ export const OfflineQueueProvider = ({ children }) => {
     }
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) setQueue(JSON.parse(saved));
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          setQueue(parsed.filter((item) => !isSensitiveUrl(item?.url)));
+        }
+      }
     } catch {
       // ignore
     }
@@ -47,7 +55,10 @@ export const OfflineQueueProvider = ({ children }) => {
   useEffect(() => {
     if (!mounted) return;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(queue.map(({ url, options, label, id }) => ({ url, options, label, id }))));
+      const safeQueue = queue
+        .filter((item) => !isSensitiveUrl(item?.url))
+        .map(({ url, options, label, id }) => ({ url, options, label, id }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(safeQueue));
     } catch {
       // ignore
     }
@@ -107,6 +118,13 @@ export const OfflineQueueProvider = ({ children }) => {
         if (onError) onError(err);
         throw err;
       }
+    }
+
+    // Offline — never queue sensitive auth/password/profile URLs
+    if (isSensitiveUrl(url)) {
+      const err = new Error('This action cannot be queued offline.');
+      if (onError) onError(err);
+      throw err;
     }
 
     // Offline — queue it

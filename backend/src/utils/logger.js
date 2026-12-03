@@ -7,16 +7,32 @@ export const bindAuditContext = (db, executionCtx) => {
   _activeCtx = executionCtx || null;
 };
 
+const SENSITIVE_KEY_RE = /pass(word)?|token|otp|secret|credential/i;
+
+export function redactMeta(val) {
+  if (!val || typeof val !== 'object') return val;
+  if (Array.isArray(val)) return val.map(redactMeta);
+  const out = {};
+  for (const [k, v] of Object.entries(val)) {
+    out[k] = SENSITIVE_KEY_RE.test(k) ? '[REDACTED]' : redactMeta(v);
+  }
+  return out;
+}
+
+const log = (method, level, msg, meta) =>
+  console[method](JSON.stringify({ level, message: msg, ...(redactMeta(meta) || {}), ts: new Date().toISOString() }));
+
 const logger = {
-  info:  (msg, meta) => console.log(JSON.stringify({ level: 'info',  message: msg, ...meta, ts: new Date().toISOString() })),
-  warn:  (msg, meta) => console.warn(JSON.stringify({ level: 'warn',  message: msg, ...meta, ts: new Date().toISOString() })),
-  error: (msg, meta) => console.error(JSON.stringify({ level: 'error', message: msg, ...meta, ts: new Date().toISOString() })),
-  debug: (msg, meta) => console.debug(JSON.stringify({ level: 'debug', message: msg, ...meta, ts: new Date().toISOString() })),
+  info:  (msg, meta) => log('log', 'info', msg, meta),
+  warn:  (msg, meta) => log('warn', 'warn', msg, meta),
+  error: (msg, meta) => log('error', 'error', msg, meta),
+  debug: (msg, meta) => log('debug', 'debug', msg, meta),
 };
 
 export const auditLog = (action, details = {}) => {
+  const safeDetails = redactMeta(details) || {};
   const ts = new Date().toISOString();
-  logger.info(`[AUDIT] ${action}`, { audit: true, action, ...details });
+  logger.info(`[AUDIT] ${action}`, { audit: true, action, ...safeDetails });
 
   if (_activeDb && typeof _activeDb.batch === 'function') {
     try {
@@ -32,7 +48,7 @@ export const auditLog = (action, details = {}) => {
           )`
         ),
         _activeDb.prepare('INSERT INTO audit_logs (id, action, details, created_at) VALUES (?, ?, ?, ?)')
-          .bind(id, action, JSON.stringify(details), ts),
+          .bind(id, action, JSON.stringify(safeDetails), ts),
         _activeDb.prepare('DELETE FROM audit_logs WHERE created_at < ?').bind(cutoff5y),
       ]).catch(() => {});
 

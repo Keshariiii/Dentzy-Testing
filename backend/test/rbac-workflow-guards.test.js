@@ -2,15 +2,20 @@ import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { SignJWT } from 'jose';
 import app from '../src/index.js';
-import { hashPassword } from '../src/utils/crypto.js';
+import { hashPassword, passwordVersion } from '../src/utils/crypto.js';
 import { createStaffSchema } from '../src/validators/admin.js';
 
 describe('SEC-01 & QA-02: Designation-Based RBAC, Workflow Guards & 8-Char Password Floor', () => {
   const staffSecret = 'test-staff-secret-key-rbac';
   const userSecret = 'test-user-secret-key-rbac';
 
+  let staffTable;
+  let usersTable;
+
   const createStaffToken = async (payload) => {
-    return new SignJWT(payload)
+    const staffRow = payload?.id ? staffTable?.get(payload.id) : null;
+    const pv = staffRow?.password ? passwordVersion(staffRow.password) : undefined;
+    return new SignJWT({ ...(pv ? { pv } : {}), ...payload })
       .setProtectedHeader({ alg: 'HS256' })
       .setIssuedAt()
       .setExpirationTime('2h')
@@ -18,15 +23,15 @@ describe('SEC-01 & QA-02: Designation-Based RBAC, Workflow Guards & 8-Char Passw
   };
 
   const createUserToken = async (payload) => {
-    return new SignJWT(payload)
+    const userRow = payload?.id ? usersTable?.get(payload.id) : null;
+    const pv = userRow?.password ? passwordVersion(userRow.password) : undefined;
+    return new SignJWT({ ...(pv ? { pv } : {}), ...payload })
       .setProtectedHeader({ alg: 'HS256' })
       .setIssuedAt()
       .setExpirationTime('2h')
       .sign(new TextEncoder().encode(userSecret));
   };
 
-  let staffTable;
-  let usersTable;
   let ordersTable;
   let paymentsTable;
   let mockEnv;
@@ -499,9 +504,9 @@ describe('SEC-01 & QA-02: Designation-Based RBAC, Workflow Guards & 8-Char Passw
         }),
       }, mockEnv);
 
-      assert.equal(res.status, 400);
+      assert.equal(res.status, 422);
       const data = await res.json();
-      assert.equal(data.message, 'New password must be at least 8 characters.');
+      assert.equal(data.message, 'Password must be at least 8 characters.');
     });
 
     it('PUT /api/staff/change-password accepts valid 8+ character new password', async () => {

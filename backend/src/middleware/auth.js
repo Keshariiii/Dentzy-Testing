@@ -4,7 +4,20 @@ import { extractToken } from '../utils/cookies.js';
 import { isTokenRevoked } from '../utils/rateLimit.js';
 
 function isPasswordVersionValid(payload, passwordHash) {
-  return !(payload?.pv && passwordHash && payload.pv !== passwordVersion(passwordHash));
+  const expected = passwordVersion(passwordHash);
+  if (!expected) return true;
+  return Boolean(payload?.pv) && payload.pv === expected;
+}
+
+export async function adminPasswordVersion(password) {
+  if (!password) return '';
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(password)));
+  return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 10);
+}
+
+async function isAdminPasswordVersionValid(payload, adminPassword) {
+  if (!payload?.apv || !adminPassword) return true;
+  return payload.apv === await adminPasswordVersion(adminPassword);
 }
 
 export const verifyUser = () => async (c, next) => {
@@ -40,7 +53,11 @@ export const verifyAdmin = () => async (c, next) => {
   if (adminToken && c.env.ADMIN_JWT_SECRET) {
     try {
       const payload = await verifyJWT(adminToken, c.env.ADMIN_JWT_SECRET);
-      if (payload.role === 'admin' && !(await isTokenRevoked(c.env.DB, payload.jti))) {
+      if (
+        payload.role === 'admin' &&
+        (await isAdminPasswordVersionValid(payload, c.env.ADMIN_PASSWORD)) &&
+        !(await isTokenRevoked(c.env.DB, payload.jti))
+      ) {
         c.set('admin', payload);
         return await next();
       }
@@ -109,7 +126,11 @@ export const verifyAnyAuth = () => async (c, next) => {
   if (adminToken && c.env.ADMIN_JWT_SECRET) {
     try {
       const payload = await verifyJWT(adminToken, c.env.ADMIN_JWT_SECRET);
-      if (payload.role === 'admin' && !(await isTokenRevoked(c.env.DB, payload.jti))) {
+      if (
+        payload.role === 'admin' &&
+        (await isAdminPasswordVersionValid(payload, c.env.ADMIN_PASSWORD)) &&
+        !(await isTokenRevoked(c.env.DB, payload.jti))
+      ) {
         c.set('role', 'admin');
         c.set('admin', payload);
         return next();

@@ -399,9 +399,9 @@ describe('Soft-Cancel & Soft-Archive Loopholes Verification', () => {
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ password: 'short' })
       }, mockEnv);
-      assert.equal(res.status, 400);
+      assert.equal(res.status, 422);
       const body = await res.json();
-      assert.equal(body.message, 'Password must be at least 8 characters long.');
+      assert.equal(body.message, 'Password must be at least 8 characters.');
     });
 
     it('PATCH /api/admin/staff/:id hashes password and updates staff record', async () => {
@@ -423,7 +423,7 @@ describe('Soft-Cancel & Soft-Archive Loopholes Verification', () => {
       const res = await app.request('/api/admin/staff/staff-1', {
         method: 'PATCH',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: 'newSecurePassword123' })
+        body: JSON.stringify({ password: 'newSecurePassword123!' })
       }, mockEnv);
       assert.equal(res.status, 200);
       assert.ok(capturedUpdates.includes('password = ?'));

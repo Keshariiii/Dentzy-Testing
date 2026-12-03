@@ -37,19 +37,25 @@ export function htmlToPlainText(html) {
     .trim();
 }
 
+/** Strip CR/LF to prevent SMTP header injection. */
+export const stripCRLF = (v) => (v == null ? '' : String(v).replace(/[\r\n]+/g, ''));
+
 /**
  * Sends an email directly via Google's official Gmail SMTP (Port 465 TLS).
  * Uses multipart/alternative (plain text + HTML) for maximum inbox deliverability.
  */
-export async function sendGmailSMTP({ user, pass, to, subject, htmlContent, textContent, senderName = 'Dentzy Dental Solutions', fromEmail, replyTo }) {
-  const cleanUser = (user || '').trim();
+export async function sendGmailSMTP({ user, pass, to, subject, htmlContent, textContent, senderName = 'Dentzy Dental Solutions', fromEmail, replyTo, _connect = connect }) {
+  const cleanUser = stripCRLF(user || '').trim();
   const cleanPass = (pass || '').replace(/\s+/g, '');
-  const senderAddress = fromEmail ? fromEmail.trim() : cleanUser;
-  const toAddress = typeof to === 'string' ? to : (Array.isArray(to) ? (to[0]?.email || to[0]) : to.email);
-  const toName = (typeof to === 'object' && to?.name) ? to.name : '';
+  const senderAddress = stripCRLF(fromEmail || cleanUser).trim();
+  const rawTo = typeof to === 'string' ? to : (Array.isArray(to) ? (to[0]?.email || to[0]) : to?.email);
+  const toAddress = stripCRLF(rawTo).trim();
+  const toName = stripCRLF((typeof to === 'object' && to?.name) ? to.name : '').trim();
+  const safeSenderName = stripCRLF(senderName).trim();
+  const safeReplyTo = stripCRLF(replyTo || senderAddress).trim();
 
   try {
-    const socket = connect({ hostname: 'smtp.gmail.com', port: 465 }, { secureTransport: 'on' });
+    const socket = _connect({ hostname: 'smtp.gmail.com', port: 465 }, { secureTransport: 'on' });
     const reader = socket.readable.getReader();
     const writer = socket.writable.getWriter();
     const enc = new TextEncoder();
@@ -133,12 +139,12 @@ export async function sendGmailSMTP({ user, pass, to, subject, htmlContent, text
     const rawHtmlB64 = btoa(unescape(encodeURIComponent(htmlContent)));
     const wrappedHtmlB64 = rawHtmlB64.match(/.{1,76}/g)?.join('\r\n') || rawHtmlB64;
 
-    const replyToHeader = replyTo ? `Reply-To: "${senderName}" <${replyTo.trim()}>\r\n` : `Reply-To: "${senderName}" <${senderAddress}>\r\n`;
+    const replyToHeader = `Reply-To: "${safeSenderName}" <${safeReplyTo}>`;
 
     const msg = [
-      `From: "${senderName}" <${senderAddress}>`,
+      `From: "${safeSenderName}" <${senderAddress}>`,
       `To: ${toName ? `"${toName}" ` : ''}<${toAddress}>`,
-      replyToHeader.trim(),
+      replyToHeader,
       `Subject: =?UTF-8?B?${btoa(unescape(encodeURIComponent(subject)))}?=`,
       `Date: ${new Date().toUTCString()}`,
       `MIME-Version: 1.0`,
@@ -323,13 +329,14 @@ export function renderDentzyEmailLayout({
     ? `<p style="margin: 4px 0 0 0; color: #64748b; font-size: 13px; line-height: 1.5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">${escapeHtml(subheading)}</p>`
     : '';
 
+  const safeCtaUrl = (typeof ctaUrl === 'string' && /^(https?:\/\/|\/(?!\/))/i.test(ctaUrl.trim())) ? ctaUrl.trim() : '#';
   const ctaHtml = (ctaText && ctaUrl)
     ? `<tr>
         <td align="center" style="padding: 24px 0 16px 0;">
           <table border="0" cellspacing="0" cellpadding="0">
             <tr>
               <td align="center" style="border-radius: 50px; background-color: #1e5038; box-shadow: 0 4px 14px rgba(30, 80, 56, 0.25);">
-                <a href="${escapeHtml(ctaUrl)}" target="_blank" style="display: inline-block; padding: 13px 32px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 14px; color: #ffffff; text-decoration: none; font-weight: 600; border-radius: 50px; letter-spacing: 0.3px;">
+                <a href="${escapeHtml(safeCtaUrl)}" target="_blank" style="display: inline-block; padding: 13px 32px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 14px; color: #ffffff; text-decoration: none; font-weight: 600; border-radius: 50px; letter-spacing: 0.3px;">
                   ${escapeHtml(ctaText)}
                 </a>
               </td>

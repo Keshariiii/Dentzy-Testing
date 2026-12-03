@@ -7,10 +7,12 @@ import {
   staffProfileSchema,
   staffEmailOtpSchema,
   staffVerifyEmailSchema,
+  staffCreateOrderSchema,
   staffUpdateOrderSchema,
   staffPaymentUpdateSchema,
   staffDeliveryStatusSchema,
 } from '../validators/staff.js';
+import { changePasswordSchema } from '../validators/auth.js';
 import {
   updateOrderStageSchema,
   paymentAmountSchema,
@@ -23,7 +25,7 @@ import { newId, now } from '../utils/id.js';
 import logger, { auditLog } from '../utils/logger.js';
 import { checkRateLimit, getClientIP, recordRateLimitAttempt, clearRateLimit, revokeToken } from '../utils/rateLimit.js';
 import { calculateOrderAmount } from '../utils/pricing.js';
-import { normalizeDesignation, inferDepartment, isProductionRole, isExecutiveRole, PRODUCTION_ROLES } from '../utils/roles.js';
+import { normalizeDesignation, inferDepartment, isProductionRole, isExecutiveRole, PRODUCTION_ROLES, generateCaseId } from '../utils/roles.js';
 import { cookieHeader, clearCookieHeader, extractToken } from '../utils/cookies.js';
 import { safeWait } from '../utils/worker.js';
 import { verifyGoogleIdToken, consumeGoogleCredential } from '../utils/googleAuth.js';
@@ -94,11 +96,11 @@ staff.post('/login', validate(staffLoginSchema), async (c) => {
   const token = await signJWT(
     { id: row.id, role: 'staff', username: row.username, pv: passwordVersion(row.password) },
     c.env.STAFF_JWT_SECRET,
-    '30d'
+    '7d'
   );
 
   auditLog('STAFF_LOGIN', { username: row.username });
-  c.header('Set-Cookie', cookieHeader('dentzy_staff_jwt', token, 30 * 24 * 60 * 60 * 1000, c.env));
+  c.header('Set-Cookie', cookieHeader('dentzy_staff_jwt', token, 7 * 24 * 60 * 60 * 1000, c.env));
   return c.json({ staff: formatStaffProfile(row) });
 });
 
@@ -261,10 +263,10 @@ staff.post('/google', validate(staffGoogleAuthSchema), async (c) => {
     const token = await signJWT(
       { id: row.id, role: 'staff', username: row.username, pv: passwordVersion(row.password) },
       c.env.STAFF_JWT_SECRET,
-      '30d'
+      '7d'
     );
 
-    c.header('Set-Cookie', cookieHeader('dentzy_staff_jwt', token, 30 * 24 * 60 * 60 * 1000, c.env));
+    c.header('Set-Cookie', cookieHeader('dentzy_staff_jwt', token, 7 * 24 * 60 * 60 * 1000, c.env));
     c.header('Set-Cookie', clearCookieHeader('dentzy_jwt', c.env), { append: true });
     c.header('Set-Cookie', clearCookieHeader('dentzy_admin_jwt', c.env), { append: true });
 
@@ -282,7 +284,7 @@ staff.post('/logout', async (c) => {
   if (token && c.env.STAFF_JWT_SECRET) {
     try {
       const payload = await verifyJWT(token, c.env.STAFF_JWT_SECRET);
-      await revokeToken(c.env.DB, payload.jti, 30 * 24 * 60 * 60 * 1000);
+      await revokeToken(c.env.DB, payload.jti, 7 * 24 * 60 * 60 * 1000);
     } catch {}
   }
   c.header('Set-Cookie', clearCookieHeader('dentzy_staff_jwt', c.env));
@@ -297,14 +299,14 @@ staff.get('/me', verifyStaff(), async (c) => {
   ).bind(staffMember.id).first();
   if (!row) return c.json({ message: 'Staff not found.' }, 404);
 
-  // Sliding Session: Issue a fresh 30-day token on every /me fetch (identical to dentist auth)
+  // Sliding Session: Issue a fresh 7-day token on every /me fetch
   const pv = c.get('staffPv');
   const token = await signJWT(
     { id: row.id, role: 'staff', username: row.username, ...(pv ? { pv } : {}) },
     c.env.STAFF_JWT_SECRET,
-    '30d'
+    '7d'
   );
-  c.header('Set-Cookie', cookieHeader('dentzy_staff_jwt', token, 30 * 24 * 60 * 60 * 1000, c.env));
+  c.header('Set-Cookie', cookieHeader('dentzy_staff_jwt', token, 7 * 24 * 60 * 60 * 1000, c.env));
 
   return c.json({ staff: { ...row, role: 'staff' } });
 });
@@ -574,27 +576,31 @@ staff.post('/profile/verify-email', verifyStaff(), validate(staffVerifyEmailSche
 });
 
 // PUT /api/staff/change-password
-staff.put('/change-password', verifyStaff(), async (c) => {
+staff.put('/change-password', verifyStaff(), validate(changePasswordSchema), async (c) => {
   try {
     const staffId = c.get('staff').id;
-    const { currentPassword, newPassword } = await c.req.json();
+    const { currentPassword, newPassword } = c.get('body');
+    const rlKey = `staff-pw-change:${staffId}`;
 
-    if (!currentPassword || !newPassword) {
-      return c.json({ message: 'Current and new passwords are required.' }, 400);
-    }
-    if (currentPassword.length > 128 || newPassword.length > 128) {
-      return c.json({ message: 'Password is too long (max 128 characters).' }, 400);
-    }
-    if (newPassword.length < 8) {
-      return c.json({ message: 'New password must be at least 8 characters.' }, 400);
+    const rl = await checkRateLimit(c.env.DB, rlKey, { windowMs: 15 * 60 * 1000, max: 5, recordOnCheck: false });
+    if (!rl.allowed) {
+      c.header('Retry-After', String(rl.retryAfterSecs));
+      return c.json({ message: 'Too many password change attempts. Please try again later.', retryAfter: rl.retryAfterSecs }, 429);
     }
 
     const row = await c.env.DB.prepare('SELECT password FROM staff WHERE id = ?').bind(staffId).first();
     if (!row) return c.json({ message: 'Staff not found.' }, 404);
 
     const valid = await comparePassword(currentPassword, row.password);
-    if (!valid) return c.json({ message: 'Incorrect current password.' }, 401);
+    if (!valid) {
+      await recordRateLimitAttempt(c.env.DB, rlKey);
+      return c.json({ message: 'Incorrect current password.' }, 401);
+    }
+    if (currentPassword === newPassword) {
+      return c.json({ message: 'New password must be different from your current password.' }, 400);
+    }
 
+    await clearRateLimit(c.env.DB, rlKey);
     const hashed = await hashPassword(newPassword);
     const ts = now();
     await c.env.DB.prepare('UPDATE staff SET password = ?, updatedAt = ? WHERE id = ?').bind(hashed, ts, staffId).run();
@@ -610,7 +616,7 @@ staff.put('/change-password', verifyStaff(), async (c) => {
 // ── Staff Orders ─────────────────────────────────────────────────────────────
 
 // GET /api/staff/orders — staff sees orders (department-scoped for production, read-only financial data)
-staff.get('/orders', verifyStaff(), async (c) => {
+staff.get('/orders', verifyStaff(), requireStaffRoles(['CEO', 'CTO', 'Receptionist', ...PRODUCTION_ROLES]), async (c) => {
   try {
     const staffMember = c.get('staff');
     const staffId = staffMember.id;
@@ -857,12 +863,10 @@ staff.post('/orders/recalculate-all', verifyStaff(), requireStaffRoles(['CEO', '
 });
 
 // POST /api/staff/orders — staff (receptionist, admin roles) creates order for dentist
-staff.post('/orders', verifyStaff(), requireStaffRoles(['CEO', 'CTO', 'Receptionist']), async (c) => {
+staff.post('/orders', verifyStaff(), requireStaffRoles(['CEO', 'CTO', 'Receptionist']), validate(staffCreateOrderSchema), async (c) => {
   try {
-    const body = await c.req.json();
+    const body = c.get('body');
     const { dentistId, patientName, serviceType, priority, dueDate, notes, amount } = body;
-    if (!dentistId) return c.json({ message: 'Dentist is required.' }, 400);
-    if (!patientName || !patientName.trim()) return c.json({ message: 'Patient name is required.' }, 400);
 
     const dentist = await c.env.DB.prepare("SELECT id, name, email, status FROM users WHERE id = ?").bind(dentistId).first();
     if (!dentist) return c.json({ message: 'Dentist not found.' }, 404);
@@ -876,28 +880,27 @@ staff.post('/orders', verifyStaff(), requireStaffRoles(['CEO', 'CTO', 'Reception
       return c.json({ message: 'Credit limit exceeded. Settle outstanding dues before placing new orders.', code: 'CREDIT_LIMIT_EXCEEDED', totalUnpaid: debtRow.totalDebt }, 403);
     }
 
-    const validServices = ['Crown', 'Bridge', 'Denture', 'Implant', 'Veneer', 'Retainer', 'Other'];
-    const safeService = validServices.includes(serviceType) ? serviceType : 'Other';
-    const validPriorities = ['Low', 'Normal', 'High', 'Urgent'];
-    const safePriority = validPriorities.includes(priority) ? priority : 'Normal';
-
     const rawTeeth = body.teeth_data ?? body.teeth ?? [];
     const teethJson = typeof rawTeeth === 'string' ? rawTeeth : JSON.stringify(rawTeeth);
     const { amount: autoAmount } = calculateOrderAmount({
-      serviceType: safeService,
+      serviceType,
       restoration_type: body.restoration_type,
       service_category: body.service_category,
       productId: body.productId,
       teeth_data: teethJson,
     });
-    const parsedAmount = typeof amount === 'number' ? amount : Number(amount) || 0;
-    const finalAmount = parsedAmount > 0 ? parsedAmount : autoAmount;
+    const finalAmount = amount > 0 ? amount : autoAmount;
 
     const rawDept = body.assigned_department;
-    const assignedDepartment = rawDept ? normalizeDesignation(rawDept) : inferDepartment(body.service_category, safeService);
+    const assignedDepartment = rawDept ? normalizeDesignation(rawDept) : inferDepartment(body.service_category, serviceType);
     let assignedStaffId = body.assigned_staff_id || null;
 
-    if (!assignedStaffId) {
+    if (assignedStaffId) {
+      const targetStaff = await c.env.DB.prepare('SELECT id, status FROM staff WHERE id = ?').bind(assignedStaffId).first();
+      if (!targetStaff || targetStaff.status !== 'active') {
+        return c.json({ message: 'Assigned staff member not found or inactive.' }, 400);
+      }
+    } else {
       const activeStaff = await c.env.DB.prepare(
         "SELECT id FROM staff WHERE designation = ? AND status = 'active' ORDER BY updatedAt ASC LIMIT 1"
       ).bind(assignedDepartment).first();
@@ -906,9 +909,7 @@ staff.post('/orders', verifyStaff(), requireStaffRoles(['CEO', 'CTO', 'Reception
       }
     }
 
-    const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-    const random = Array.from(crypto.getRandomValues(new Uint8Array(3)), b => b.toString(36)).join('').substring(0, 4).toUpperCase();
-    const caseId = `DZ-${datePart}-${random}`;
+    const caseId = generateCaseId();
     const id = newId();
     const ts = now();
     const staffUser = c.get('staff');
@@ -920,20 +921,29 @@ staff.post('/orders', verifyStaff(), requireStaffRoles(['CEO', 'CTO', 'Reception
          assigned_department, assigned_staff_id, createdAt, updatedAt
        ) VALUES (?, ?, ?, ?, ?, 'Pending', 'received', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).bind(
-      id, dentistId, patientName.trim(), caseId, safeService,
-      dueDate || null, notes || '', safePriority, staffUser.username || 'staff',
-      teethJson, body.restoration_type || safeService || 'Crown', body.service_category || 'Ceramic',
-      safePriority === 'Urgent' || body.is_urgent ? 1 : 0,
+      id, dentistId, patientName, caseId, serviceType,
+      dueDate || null, notes || '', priority, staffUser.username || 'staff',
+      teethJson, body.restoration_type || serviceType || 'Crown', body.service_category || 'Ceramic',
+      priority === 'Urgent' || body.is_urgent ? 1 : 0,
       assignedDepartment, assignedStaffId, ts, ts
     ).run();
-
-    const order = await c.env.DB.prepare('SELECT * FROM lab_orders WHERE id = ?').bind(id).first();
 
     const paymentId = newId();
     await c.env.DB.prepare(
       `INSERT INTO payments (id, ownerId, patientName, caseId, invoiceNumber, amount, currency, status, invoiceDate, dueDate, description, createdAt, updatedAt)
        VALUES (?, ?, ?, ?, ?, ?, 'INR', 'Pending', ?, ?, '', ?, ?)`
-    ).bind(paymentId, dentistId, patientName.trim(), caseId, `INV-${caseId}`, finalAmount, ts, dueDate || null, ts, ts).run();
+    ).bind(paymentId, dentistId, patientName, caseId, `INV-${caseId}`, finalAmount, ts, dueDate || null, ts, ts).run();
+
+    const postDebtRow = await c.env.DB.prepare(
+      `SELECT COALESCE(SUM(amount),0) as totalDebt FROM payments WHERE ownerId=? AND status IN ('Pending','Overdue')`
+    ).bind(dentistId).first();
+    if ((postDebtRow?.totalDebt || 0) >= 200000) {
+      await c.env.DB.prepare('DELETE FROM payments WHERE id = ?').bind(paymentId).run();
+      await c.env.DB.prepare('DELETE FROM lab_orders WHERE id = ?').bind(id).run();
+      return c.json({ message: 'Credit limit exceeded. Settle outstanding dues before placing new orders.', code: 'CREDIT_LIMIT_EXCEEDED', totalUnpaid: postDebtRow.totalDebt }, 403);
+    }
+
+    const order = await c.env.DB.prepare('SELECT * FROM lab_orders WHERE id = ?').bind(id).first();
 
     auditLog('STAFF_ORDER_CREATED', { orderId: id, caseId, dentistId, staffUsername: staffUser.username });
 
@@ -1144,7 +1154,7 @@ staff.patch('/orders/:id', verifyStaff(), requireStaffRoles(['CEO', 'CTO', 'Rece
       return c.json({ message: 'Cannot modify a cancelled order.' }, 400);
     }
 
-    const { status, dueDate, notes, priority, stage } = c.get('body');
+    const { status, dueDate, notes, priority } = c.get('body');
     const ts = now();
 
     const updates = ['updatedAt = ?'];
@@ -1154,11 +1164,6 @@ staff.patch('/orders/:id', verifyStaff(), requireStaffRoles(['CEO', 'CTO', 'Rece
     if (dueDate !== undefined) { updates.push('dueDate = ?'); binds.push(dueDate); }
     if (notes !== undefined) { updates.push('notes = ?'); binds.push(notes); }
     if (priority !== undefined) { updates.push('priority = ?'); binds.push(priority); }
-    if (stage !== undefined) {
-      updates.push('stage = ?'); binds.push(stage);
-      // ponytail: auto-assign staff when updating stage
-      updates.push('assigned_staff_id = ?'); binds.push(c.get('staff').id);
-    }
 
     binds.push(orderId);
     const { meta } = await c.env.DB.prepare(
@@ -1453,6 +1458,9 @@ staff.patch('/deliveries/:orderId/status', verifyStaff(), requireStaffRoles(['CE
     }
     if (!['qc', 'dispatched', 'completed'].includes(order.stage)) {
       return c.json({ message: 'Order has not passed QC and cannot be dispatched yet.' }, 400);
+    }
+    if (order.stage === 'completed' && status !== 'completed') {
+      return c.json({ message: 'Completed deliveries cannot be reverted to dispatched.' }, 400);
     }
 
     const ts = now();

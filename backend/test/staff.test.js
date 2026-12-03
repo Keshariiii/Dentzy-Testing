@@ -75,7 +75,7 @@ describe('Staff Employee ID Generation', () => {
         username: 'staff_tester',
         password: 'Password@123',
         displayName: 'Test Staff',
-        designation: 'Lab Assistant',
+        designation: 'Ceramic',
         email: 'tester@dentzy.com',
       }),
     }, mockEnv);
@@ -140,7 +140,7 @@ describe('Staff Employee ID Generation', () => {
         username: 'staff_tester_2',
         password: 'Password@123',
         displayName: 'Test Staff 2',
-        designation: 'Dentist',
+        designation: 'Ceramic',
         email: 'tester2@dentzy.com',
       }),
     }, mockEnv);

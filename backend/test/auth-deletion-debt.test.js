@@ -2,13 +2,13 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { SignJWT } from 'jose';
 import app from '../src/index.js';
-import { hashPassword } from '../src/utils/crypto.js';
+import { hashPassword, passwordVersion } from '../src/utils/crypto.js';
 
 describe('Account Deletion & Debt Guard API (auth.js)', () => {
   const userSecret = 'test-jwt-secret';
 
-  async function getUserToken(userId = 'dentist-100') {
-    return new SignJWT({ id: userId, email: 'dentist@clinic.com', role: 'dentist' })
+  async function getUserToken(userId = 'dentist-100', pv = '') {
+    return new SignJWT({ id: userId, email: 'dentist@clinic.com', role: 'dentist', ...(pv ? { pv } : {}) })
       .setProtectedHeader({ alg: 'HS256' })
       .setIssuedAt()
       .setExpirationTime('1h')
@@ -16,8 +16,8 @@ describe('Account Deletion & Debt Guard API (auth.js)', () => {
   }
 
   it('rejects deletion with 401 if password is incorrect', async () => {
-    const userToken = await getUserToken('dentist-100');
     const storedHash = await hashPassword('CorrectPassword1!');
+    const userToken = await getUserToken('dentist-100', passwordVersion(storedHash));
 
     const mockEnv = {
       DB: {

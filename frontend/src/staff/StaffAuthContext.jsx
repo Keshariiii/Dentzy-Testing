@@ -111,6 +111,7 @@ export const StaffAuthProvider = ({ children }) => {
     if (typeof window !== 'undefined') {
       localStorage.removeItem('dentzy_staff_info');
       clearLegacyStaffTokens();
+      localStorage.removeItem('dentzy_offline_queue');
       window.dispatchEvent(new Event('dentzy:auth-sync'));
     }
     setStaff(null);

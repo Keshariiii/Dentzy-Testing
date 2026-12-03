@@ -10,35 +10,36 @@ import { verifyAnyAuth } from './middleware/auth.js';
 import { calculateOrderAmount } from './utils/pricing.js';
 import { maintenanceGuard } from './middleware/maintenance.js';
 import { bindAuditContext } from './utils/logger.js';
+import { normalizeDesignation } from './utils/roles.js';
 
 const app = new Hono();
 
+const isAllowedOrigin = (origin, env) => {
+  if (!origin) return null;
+  const origins = (env?.ALLOWED_ORIGINS || '').split(',').map(o => o.trim()).filter(Boolean);
+  if (origins.includes(origin)) return origin;
+  // Wildcard match (e.g. https://*.dentzy-testing.pages.dev — single DNS label only)
+  for (const o of origins) {
+    if (o.includes('*')) {
+      const re = new RegExp('^' + o.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^./]+') + '$');
+      if (re.test(origin)) return origin;
+    }
+  }
+  // Local network — dev only
+  if (env?.NODE_ENV !== 'production') {
+    try {
+      const host = new URL(origin).hostname;
+      if (host === 'localhost' || host === '127.0.0.1' || /^192\.168\./.test(host) || /^10\./.test(host))
+        return origin;
+    } catch { }
+  }
+  return null;
+};
+
 // ── CORS ─────────────────────────────────────────────────────────────────────
 app.use('*', async (c, next) => {
-  const origins = (c.env.ALLOWED_ORIGINS || '').split(',').map(o => o.trim()).filter(Boolean);
-
   const corsMiddleware = cors({
-    origin: (origin) => {
-      if (!origin) return null;
-      // Exact match
-      if (origins.includes(origin)) return origin;
-      // Wildcard match (e.g. https://*.dentzy-testing.pages.dev — single DNS label only)
-      for (const o of origins) {
-        if (o.includes('*')) {
-          const re = new RegExp('^' + o.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^./]+') + '$');
-          if (re.test(origin)) return origin;
-        }
-      }
-      // Local network — dev only
-      if (c.env.NODE_ENV !== 'production') {
-        try {
-          const host = new URL(origin).hostname;
-          if (host === 'localhost' || host === '127.0.0.1' || /^192\.168\./.test(host) || /^10\./.test(host))
-            return origin;
-        } catch { }
-      }
-      return null;
-    },
+    origin: (origin) => isAllowedOrigin(origin, c.env),
     credentials: true,
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowHeaders: ['Content-Type', 'Authorization'],
@@ -55,6 +56,25 @@ app.use('*', async (c, next) => {
   c.header('X-Content-Type-Options', 'nosniff');
   c.header('X-Frame-Options', 'DENY');
   c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+  c.header('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+  c.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  if (!c.res.headers.has('Cache-Control')) {
+    c.header('Cache-Control', 'no-store, no-cache, must-revalidate');
+  }
+});
+
+// ── CSRF Origin / Sec-Fetch-Site Guard for Mutating API Requests ─────────────
+app.use('/api/*', async (c, next) => {
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(c.req.method)) {
+    if (c.req.header('sec-fetch-site') === 'cross-site') {
+      return c.json({ message: 'Forbidden' }, 403);
+    }
+    const origin = c.req.header('origin');
+    if (origin && !isAllowedOrigin(origin, c.env)) {
+      return c.json({ message: 'Forbidden' }, 403);
+    }
+  }
+  await next();
 });
 
 // ── Health check ─────────────────────────────────────────────────────────────
@@ -126,8 +146,12 @@ app.route('/api/staff', staff);
 app.route('/api/dashboard', dashboard);
 app.route('/api/contact', contact);
 
-// ── Batch Invoice (Admin, Staff, or owning Dentist) ───────────────────────────
+const canStaffReadPayments = (c) =>
+  c.get('role') !== 'staff' || ['CEO', 'CTO', 'Receptionist'].includes(normalizeDesignation(c.get('staff')?.designation));
+
+// ── Batch Invoice (Admin, Executive/Receptionist Staff, or owning Dentist) ───
 app.get('/api/payments/batch/:batchId', verifyAnyAuth(), async (c) => {
+  if (!canStaffReadPayments(c)) return c.json({ message: 'Forbidden' }, 403);
   const batchId = c.req.param('batchId');
   const role = c.get('role');
   const user = c.get('user');
@@ -190,8 +214,9 @@ app.get('/api/payments/batch/:batchId', verifyAnyAuth(), async (c) => {
   });
 });
 
-// ── Unpaid Statement / Outstanding Bill (Admin, Staff, or owning Dentist) ────
+// ── Unpaid Statement / Outstanding Bill (Admin, Executive/Receptionist Staff, or owning Dentist) ────
 app.get('/api/payments/unpaid-statement', verifyAnyAuth(), async (c) => {
+  if (!canStaffReadPayments(c)) return c.json({ message: 'Forbidden' }, 403);
   const role = c.get('role');
   const user = c.get('user');
   const requestedDentistId = c.req.query('dentistId');
@@ -289,8 +314,9 @@ app.get('/api/payments/unpaid-statement', verifyAnyAuth(), async (c) => {
   });
 });
 
-// ── Single Invoice (Admin, Staff, or owning Dentist) ──────────────────────────
+// ── Single Invoice (Admin, Executive/Receptionist Staff, or owning Dentist) ───
 app.get('/api/payments/single/:id', verifyAnyAuth(), async (c) => {
+  if (!canStaffReadPayments(c)) return c.json({ message: 'Forbidden' }, 403);
   const id = c.req.param('id');
   const role = c.get('role');
   const user = c.get('user');
@@ -350,7 +376,11 @@ app.get('/', (c) => c.text('Dentzy Backend is Running'));
 
 // ── Global error handler ─────────────────────────────────────────────────────
 app.onError((err, c) => {
-  console.error(JSON.stringify({ level: 'error', message: err.message, stack: err.stack, url: c.req.url }));
+  let path = c.req.path;
+  try { path = new URL(c.req.url).pathname; } catch {}
+  const logEntry = { level: 'error', message: err.message, path };
+  if (c.env?.NODE_ENV !== 'production') logEntry.stack = err.stack;
+  console.error(JSON.stringify(logEntry));
 
   if (err.message?.includes('UNIQUE constraint failed'))
     return c.json({ message: 'Duplicate entry. This value is already in use.' }, 409);

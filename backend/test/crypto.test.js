@@ -4,7 +4,7 @@ import {
   hashPassword, comparePassword,
   signJWT, verifyJWT,
   createCaptchaToken, verifyCaptchaToken,
-  createOtpToken, verifyOtpToken,
+  createOtpToken, verifyOtpToken, verifyOtpTokenBinding,
   createResetToken, verifyResetToken,
   generateSecureOtp,
 } from '../src/utils/crypto.js';
@@ -83,11 +83,23 @@ describe('createCaptchaToken / verifyCaptchaToken', () => {
     const result = await verifyCaptchaToken(token, '', SECRET);
     assert.ok(!result.valid);
   });
+
+  it('does not leak plaintext CAPTCHA code in token', async () => {
+    const token = await createCaptchaToken('ABC123', SECRET);
+    assert.ok(!token.includes('ABC123'), 'token must not contain plaintext CAPTCHA code');
+    assert.ok((await verifyCaptchaToken(token, 'abc123', SECRET)).valid);
+    assert.ok(!(await verifyCaptchaToken(token, 'WRONG1', SECRET)).valid);
+  });
 });
 
 // ── OTP HMAC Token ──────────────────────────────────────────────────────────
 
 describe('createOtpToken / verifyOtpToken', () => {
+  it('does not leak plaintext OTP in token', async () => {
+    const token = await createOtpToken('test@example.com', '123456', SECRET);
+    assert.ok(!token.includes('123456'), 'token must not contain plaintext OTP');
+  });
+
   it('creates and verifies a valid OTP', async () => {
     const token = await createOtpToken('test@example.com', '123456', SECRET);
     const result = await verifyOtpToken(token, 'test@example.com', '123456', SECRET);
@@ -111,6 +123,22 @@ describe('createOtpToken / verifyOtpToken', () => {
   it('rejects missing params', async () => {
     const result = await verifyOtpToken('', '', '', SECRET);
     assert.ok(!result.valid);
+  });
+
+  it('verifyOtpTokenBinding validates binding without consuming or checking OTP', async () => {
+    const token = await createOtpToken('test@example.com', '123456', SECRET, 'login');
+    assert.deepEqual(await verifyOtpTokenBinding(token, 'test@example.com', SECRET, 'login'), { valid: true });
+    assert.equal((await verifyOtpTokenBinding(token, 'wrong@example.com', SECRET, 'login')).valid, false);
+    assert.equal((await verifyOtpTokenBinding(token, 'test@example.com', SECRET, 'register')).valid, false);
+    const tampered = token.slice(0, -4) + 'xxxx';
+    assert.equal((await verifyOtpTokenBinding(tampered, 'test@example.com', SECRET, 'login')).valid, false);
+
+    // Expired token check: craft an expired token by mocking Date.now temporarily
+    const origNow = Date.now;
+    Date.now = () => origNow() - 10 * 60 * 1000;
+    const expiredToken = await createOtpToken('test@example.com', '123456', SECRET, 'login');
+    Date.now = origNow;
+    assert.equal((await verifyOtpTokenBinding(expiredToken, 'test@example.com', SECRET, 'login')).valid, false);
   });
 });
 

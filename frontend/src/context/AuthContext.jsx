@@ -182,6 +182,7 @@ export const AuthProvider = ({ children }) => {
     } catch { /* ignore */ }
     if (typeof window !== 'undefined') {
       localStorage.removeItem('dentzy_user');
+      localStorage.removeItem('dentzy_offline_queue');
     }
     setUser(null);
   }, []);

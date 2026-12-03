@@ -73,6 +73,30 @@ export function normalizeDesignation(raw) {
   return Object.hasOwn(NORMALIZATION_MAP, clean) ? NORMALIZATION_MAP[clean] : 'Ceramic';
 }
 
+export function isValidStaffDesignation(raw) {
+  return typeof raw === 'string' && Object.hasOwn(NORMALIZATION_MAP, raw.trim().toLowerCase());
+}
+
+const CASE_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+// ponytail: rejection-sampled CSPRNG case ID (DZ-YYYYMMDD-XXXX) with zero modulo bias
+export function generateCaseId() {
+  const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  let random = '';
+  const buf = new Uint8Array(8);
+  while (random.length < 4) {
+    crypto.getRandomValues(buf);
+    for (const b of buf) {
+      if (b < 252 && random.length < 4) random += CASE_CHARS[b % 36];
+    }
+  }
+  return `DZ-${datePart}-${random}`;
+}
+
+export function escapeLike(str) {
+  return String(str).replace(/[\\%_]/g, '\\$&');
+}
+
 // ponytail: department inference from service_category or serviceType for order routing
 export function inferDepartment(serviceCategory, serviceType) {
   const cat = (serviceCategory || '').toLowerCase();

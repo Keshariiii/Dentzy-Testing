@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { validate } from '../middleware/validate.js';
 import { verifyUser } from '../middleware/auth.js';
 import { registerSchema, loginSchema, googleAuthSchema, sendOtpSchema, verifyOtpSchema, resetPasswordWithOtpSchema, updateProfileSchema, changePasswordSchema, deleteAccountSchema, verifyRegisterOtpSchema, resendRegisterOtpSchema } from '../validators/auth.js';
-import { hashPassword, comparePassword, signJWT, passwordVersion, createOtpToken, verifyOtpToken, createResetToken, verifyResetToken, verifyJWTRaw, verifyJWT, generateSecureOtp } from '../utils/crypto.js';
+import { hashPassword, comparePassword, signJWT, passwordVersion, createOtpToken, verifyOtpToken, verifyOtpTokenBinding, createResetToken, verifyResetToken, verifyJWTRaw, verifyJWT, generateSecureOtp } from '../utils/crypto.js';
 import { sendOtpEmail, sendNewUserAdminAlert, sendRegistrationPendingEmail, sendRegistrationOtpEmail, sendUnregisteredLoginAdminAlert } from '../utils/email.js';
 import { newId, now } from '../utils/id.js';
 import logger, { auditLog } from '../utils/logger.js';
@@ -12,6 +12,24 @@ import { verifyGoogleIdToken, consumeGoogleCredential } from '../utils/googleAut
 import { safeWait } from '../utils/worker.js';
 
 const auth = new Hono();
+
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+const DUMMY_BCRYPT_HASH = '$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy';
+
+async function checkEmailAndIpRateLimit(c, emailKey, ipPrefix, { windowMs, emailMax, ipMax }) {
+  const ip = getClientIP(c);
+  const checks = [checkRateLimit(c.env.DB, emailKey, { windowMs, max: emailMax })];
+  if (ip !== 'unknown-ip') {
+    checks.push(checkRateLimit(c.env.DB, `${ipPrefix}:${ip}`, { windowMs, max: ipMax }));
+  }
+  const [rlEmail, rlIp] = await Promise.all(checks);
+  if (!rlEmail.allowed || (rlIp && !rlIp.allowed)) {
+    const retryAfterSecs = !rlEmail.allowed ? rlEmail.retryAfterSecs : rlIp.retryAfterSecs;
+    c.header('Retry-After', String(retryAfterSecs));
+    return { allowed: false, retryAfterSecs };
+  }
+  return { allowed: true, retryAfterSecs: 0 };
+}
 
 const safeUserObj = (u) => ({
   id: u.id, name: u.name, email: u.email,
@@ -62,15 +80,14 @@ auth.post('/register/send-otp', validate(registerSchema), async (c) => {
 
   try {
     // Rate limit: 3 OTP sends per 10 min per email, 10 per 10 min per IP
-    const ip = getClientIP(c);
-    const [rlEmail, rlIp] = await Promise.all([
-      checkRateLimit(c.env.DB, `reg-otp:${(email || "").trim().toLowerCase()}`, { windowMs: 10 * 60 * 1000, max: 3 }),
-      checkRateLimit(c.env.DB, `reg-otp-ip:${ip}`, { windowMs: 10 * 60 * 1000, max: 10 }),
-    ]);
-    if (!rlEmail.allowed || !rlIp.allowed) {
-      const retryAfterSecs = !rlEmail.allowed ? rlEmail.retryAfterSecs : rlIp.retryAfterSecs;
-      c.header('Retry-After', String(retryAfterSecs));
-      return c.json({ message: 'Too many verification code requests. Please wait before trying again.', retryAfter: retryAfterSecs }, 429);
+    const rl = await checkEmailAndIpRateLimit(
+      c,
+      `reg-otp:${(email || '').trim().toLowerCase()}`,
+      'reg-otp-ip',
+      { windowMs: 10 * 60 * 1000, emailMax: 3, ipMax: 10 }
+    );
+    if (!rl.allowed) {
+      return c.json({ message: 'Too many verification code requests. Please wait before trying again.', retryAfter: rl.retryAfterSecs }, 429);
     }
 
     const existing = await c.env.DB.prepare('SELECT id FROM users WHERE email = ?').bind(email).first();
@@ -110,19 +127,23 @@ auth.post('/register/send-otp', validate(registerSchema), async (c) => {
 
 // POST /api/auth/register/resend-otp — Resend OTP (no captcha, rate-limited by frontend cooldown)
 auth.post('/register/resend-otp', validate(resendRegisterOtpSchema), async (c) => {
-  const { email } = c.get('body');
+  const { email, otpToken: existingOtpToken } = c.get('body');
+
+  const binding = await verifyOtpTokenBinding(existingOtpToken, email, c.env.JWT_SECRET);
+  if (!binding.valid) {
+    return c.json({ message: binding.message || 'Invalid OTP session. Please start registration again.' }, 400);
+  }
 
   try {
     // Rate limit: shares email bucket + IP bucket
-    const ip = getClientIP(c);
-    const [rlEmail, rlIp] = await Promise.all([
-      checkRateLimit(c.env.DB, `reg-otp:${(email || "").trim().toLowerCase()}`, { windowMs: 10 * 60 * 1000, max: 3 }),
-      checkRateLimit(c.env.DB, `reg-otp-ip:${ip}`, { windowMs: 10 * 60 * 1000, max: 10 }),
-    ]);
-    if (!rlEmail.allowed || !rlIp.allowed) {
-      const retryAfterSecs = !rlEmail.allowed ? rlEmail.retryAfterSecs : rlIp.retryAfterSecs;
-      c.header('Retry-After', String(retryAfterSecs));
-      return c.json({ message: 'Too many verification code requests. Please wait before trying again.', retryAfter: retryAfterSecs }, 429);
+    const rl = await checkEmailAndIpRateLimit(
+      c,
+      `reg-otp:${(email || '').trim().toLowerCase()}`,
+      'reg-otp-ip',
+      { windowMs: 10 * 60 * 1000, emailMax: 3, ipMax: 10 }
+    );
+    if (!rl.allowed) {
+      return c.json({ message: 'Too many verification code requests. Please wait before trying again.', retryAfter: rl.retryAfterSecs }, 429);
     }
 
     const existing = await c.env.DB.prepare('SELECT id FROM users WHERE email = ?').bind(email).first();
@@ -154,15 +175,14 @@ auth.post('/register/verify-otp', validate(verifyRegisterOtpSchema), async (c) =
   const { name, email, password, otp, otpToken, dciNumber } = c.get('body');
 
   // Rate limit: 5 OTP attempts per 10 min per email, 15 per 10 min per IP
-  const ip = getClientIP(c);
-  const [rlEmail, rlIp] = await Promise.all([
-    checkRateLimit(c.env.DB, `verify-otp:${(email || "").trim().toLowerCase()}`, { windowMs: 10 * 60 * 1000, max: 5 }),
-    checkRateLimit(c.env.DB, `verify-otp-ip:${ip}`, { windowMs: 10 * 60 * 1000, max: 15 }),
-  ]);
-  if (!rlEmail.allowed || !rlIp.allowed) {
-    const retryAfterSecs = !rlEmail.allowed ? rlEmail.retryAfterSecs : rlIp.retryAfterSecs;
-    c.header('Retry-After', String(retryAfterSecs));
-    return c.json({ message: 'Too many incorrect attempts. Please request a new verification code.', retryAfter: retryAfterSecs }, 429);
+  const rl = await checkEmailAndIpRateLimit(
+    c,
+    `verify-otp:${(email || '').trim().toLowerCase()}`,
+    'verify-otp-ip',
+    { windowMs: 10 * 60 * 1000, emailMax: 5, ipMax: 15 }
+  );
+  if (!rl.allowed) {
+    return c.json({ message: 'Too many incorrect attempts. Please request a new verification code.', retryAfter: rl.retryAfterSecs }, 429);
   }
 
   // Verify the OTP (single-use in D1)
@@ -223,8 +243,15 @@ auth.post('/login', validate(loginSchema), async (c) => {
 
     const user = await c.env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(normalizedEmail).first();
     if (!user) {
+      await comparePassword(password, DUMMY_BCRYPT_HASH);
       await recordRateLimitAttempt(c.env.DB, rlKey);
-      return c.json({ message: 'No account found with this email. Please register first.', action: 'REGISTER' }, 401);
+      return c.json({ message: 'Invalid email or password.' }, 401);
+    }
+
+    const isMatch = await comparePassword(password, user.password);
+    if (!isMatch) {
+      await recordRateLimitAttempt(c.env.DB, rlKey);
+      return c.json({ message: 'Invalid email or password.' }, 401);
     }
 
     if (user.status === 'pending')
@@ -232,20 +259,14 @@ auth.post('/login', validate(loginSchema), async (c) => {
     if (user.status === 'rejected')
       return c.json({ message: 'Your registration request was not approved. Please contact support.', status: 'rejected' }, 403);
 
-    const isMatch = await comparePassword(password, user.password);
-    if (!isMatch) {
-      await recordRateLimitAttempt(c.env.DB, rlKey);
-      return c.json({ message: 'Incorrect password. Please try again.' }, 401);
-    }
-
     // Reset failed counter upon successful login
     await clearRateLimit(c.env.DB, rlKey);
 
-    const token = await signJWT({ id: user.id, pv: passwordVersion(user.password) }, c.env.JWT_SECRET, '30d');
+    const token = await signJWT({ id: user.id, pv: passwordVersion(user.password) }, c.env.JWT_SECRET, '7d');
 
     auditLog('USER_LOGIN', { userId: user.id });
 
-    c.header('Set-Cookie', cookieHeader('dentzy_jwt', token, 30 * 24 * 60 * 60 * 1000, c.env));
+    c.header('Set-Cookie', cookieHeader('dentzy_jwt', token, SEVEN_DAYS_MS, c.env));
     return c.json({ user: safeUserObj(user) });
   } catch (error) {
     logger.error('Login error', { error: error.message });
@@ -257,10 +278,11 @@ auth.post('/login', validate(loginSchema), async (c) => {
 auth.post('/google', validate(googleAuthSchema), async (c) => {
   const { credential, mode = 'login' } = c.get('body');
   const ip = getClientIP(c);
+  const hasKnownIp = ip !== 'unknown-ip';
   const ipRlKey = `dentist-google-ip:${ip}`;
 
   try {
-    if (c.env.DB) {
+    if (c.env.DB && hasKnownIp) {
       const ipRl = await checkRateLimit(c.env.DB, ipRlKey, { windowMs: 15 * 60 * 1000, max: 10, recordOnCheck: false });
       if (!ipRl.allowed) {
         c.header('Retry-After', String(ipRl.retryAfterSecs));
@@ -273,7 +295,7 @@ auth.post('/google', validate(googleAuthSchema), async (c) => {
 
     const gRes = await verifyGoogleIdToken(credential, c.env);
     if (!gRes.ok) {
-      if (gRes.status !== 500 && c.env.DB) {
+      if (gRes.status !== 500 && c.env.DB && hasKnownIp) {
         await recordRateLimitAttempt(c.env.DB, ipRlKey);
       }
       return c.json({ message: gRes.message }, gRes.status);
@@ -312,13 +334,13 @@ auth.post('/google', validate(googleAuthSchema), async (c) => {
       }
 
       await Promise.all([
-        clearRateLimit(c.env.DB, ipRlKey),
+        ...(hasKnownIp ? [clearRateLimit(c.env.DB, ipRlKey)] : []),
         clearRateLimit(c.env.DB, emailRlKey),
       ]);
 
-      const token = await signJWT({ id: user.id, pv: passwordVersion(user.password) }, c.env.JWT_SECRET, '30d');
+      const token = await signJWT({ id: user.id, pv: passwordVersion(user.password) }, c.env.JWT_SECRET, '7d');
       auditLog('USER_LOGIN_GOOGLE', { userId: user.id, email: user.email });
-      c.header('Set-Cookie', cookieHeader('dentzy_jwt', token, 30 * 24 * 60 * 60 * 1000, c.env));
+      c.header('Set-Cookie', cookieHeader('dentzy_jwt', token, SEVEN_DAYS_MS, c.env));
       c.header('Set-Cookie', clearCookieHeader('dentzy_staff_jwt', c.env), { append: true });
       c.header('Set-Cookie', clearCookieHeader('dentzy_admin_jwt', c.env), { append: true });
       return c.json({ user: safeUserObj(user) });
@@ -326,7 +348,7 @@ auth.post('/google', validate(googleAuthSchema), async (c) => {
 
     if (mode === 'login') {
       await Promise.all([
-        recordRateLimitAttempt(c.env.DB, ipRlKey),
+        ...(hasKnownIp ? [recordRateLimitAttempt(c.env.DB, ipRlKey)] : []),
         recordRateLimitAttempt(c.env.DB, emailRlKey),
       ]);
       auditLog('USER_GOOGLE_LOGIN_UNREGISTERED', { email: normalizedEmail, ip });
@@ -341,6 +363,11 @@ auth.post('/google', validate(googleAuthSchema), async (c) => {
         reason: 'Unregistered Google account attempted Dentist Portal sign-in',
       }));
       return c.json({ error: 'ACCOUNT_NOT_REGISTERED', message: 'No Dentzy account is registered with this Google address. Please sign up on the Register page first.', action: 'REGISTER' }, 404);
+    }
+
+    const freshRegister = await consumeGoogleCredential(c.env.DB, gRes.user.tokenHash, gRes.user.expMs);
+    if (!freshRegister) {
+      return c.json({ message: 'Google login session already used. Please sign in again.' }, 401);
     }
 
     // New user auto-registration (mode === 'register')
@@ -392,9 +419,9 @@ auth.get('/me', verifyUser(), async (c) => {
   const user = c.get('user');
   const pv = c.get('userPv');
 
-  // Sliding Session: Issue a fresh 30-day token on every /me fetch
-  const token = await signJWT({ id: user.id, ...(pv ? { pv } : {}) }, c.env.JWT_SECRET, '30d');
-  c.header('Set-Cookie', cookieHeader('dentzy_jwt', token, 30 * 24 * 60 * 60 * 1000, c.env));
+  // Sliding Session: Issue a fresh 7-day token on every /me fetch
+  const token = await signJWT({ id: user.id, ...(pv ? { pv } : {}) }, c.env.JWT_SECRET, '7d');
+  c.header('Set-Cookie', cookieHeader('dentzy_jwt', token, SEVEN_DAYS_MS, c.env));
 
   return c.json({ user });
 });
@@ -405,7 +432,7 @@ auth.post('/logout', async (c) => {
   if (token && c.env.JWT_SECRET) {
     try {
       const payload = await verifyJWT(token, c.env.JWT_SECRET);
-      await revokeToken(c.env.DB, payload.jti, 30 * 24 * 60 * 60 * 1000);
+      await revokeToken(c.env.DB, payload.jti, SEVEN_DAYS_MS);
     } catch {}
   }
   c.header('Set-Cookie', clearCookieHeader('dentzy_jwt', c.env));
@@ -428,24 +455,26 @@ auth.post('/forgot-password/send-otp', validate(sendOtpSchema), async (c) => {
 
   try {
     // Rate limit: 3 OTP sends per 10 min per email, 10 per 10 min per IP
-    const ip = getClientIP(c);
-    const [rlEmail, rlIp] = await Promise.all([
-      checkRateLimit(c.env.DB, `forgot-otp:${(email || "").trim().toLowerCase()}`, { windowMs: 10 * 60 * 1000, max: 3 }),
-      checkRateLimit(c.env.DB, `forgot-otp-ip:${ip}`, { windowMs: 10 * 60 * 1000, max: 10 }),
-    ]);
-    if (!rlEmail.allowed || !rlIp.allowed) {
-      const retryAfterSecs = !rlEmail.allowed ? rlEmail.retryAfterSecs : rlIp.retryAfterSecs;
-      c.header('Retry-After', String(retryAfterSecs));
-      return c.json({ message: 'Too many verification code requests. Please wait before trying again.', retryAfter: retryAfterSecs }, 429);
+    const rl = await checkEmailAndIpRateLimit(
+      c,
+      `forgot-otp:${(email || '').trim().toLowerCase()}`,
+      'forgot-otp-ip',
+      { windowMs: 10 * 60 * 1000, emailMax: 3, ipMax: 10 }
+    );
+    if (!rl.allowed) {
+      return c.json({ message: 'Too many verification code requests. Please wait before trying again.', retryAfter: rl.retryAfterSecs }, 429);
     }
 
     const user = await c.env.DB.prepare('SELECT id, name, email, status FROM users WHERE email = ?').bind(email).first();
 
-    // ponytail: Return generic success for missing, pending, or rejected accounts to prevent status enumeration
+    // ponytail: Return identical 200 shape + scoped dummy otpToken for missing/unapproved accounts to prevent enumeration
+    const genericMsg = 'If an approved account exists with this email, a 6-digit verification code has been sent.';
     if (!user || user.status !== 'approved') {
+      const dummyToken = await createOtpToken(email, generateSecureOtp(), c.env.JWT_SECRET, 'dummy-noop');
       return c.json({
         success: true,
-        message: 'If an approved account exists with this email, a 6-digit verification code has been sent.',
+        message: genericMsg,
+        otpToken: dummyToken,
         expiresIn: 300,
       });
     }
@@ -471,7 +500,7 @@ auth.post('/forgot-password/send-otp', validate(sendOtpSchema), async (c) => {
 
     return c.json({
       success: true,
-      message: 'Verification code sent to your email.',
+      message: genericMsg,
       otpToken,
       expiresIn: 300,
     });
@@ -487,15 +516,14 @@ auth.post('/forgot-password/verify-otp', validate(verifyOtpSchema), async (c) =>
 
   try {
     // Rate limit: 5 OTP attempts per 10 min per email, 15 per 10 min per IP
-    const ip = getClientIP(c);
-    const [rlEmail, rlIp] = await Promise.all([
-      checkRateLimit(c.env.DB, `verify-otp:${(email || "").trim().toLowerCase()}`, { windowMs: 10 * 60 * 1000, max: 5 }),
-      checkRateLimit(c.env.DB, `verify-otp-ip:${ip}`, { windowMs: 10 * 60 * 1000, max: 15 }),
-    ]);
-    if (!rlEmail.allowed || !rlIp.allowed) {
-      const retryAfterSecs = !rlEmail.allowed ? rlEmail.retryAfterSecs : rlIp.retryAfterSecs;
-      c.header('Retry-After', String(retryAfterSecs));
-      return c.json({ message: 'Too many incorrect attempts. Please request a new verification code.', retryAfter: retryAfterSecs }, 429);
+    const rl = await checkEmailAndIpRateLimit(
+      c,
+      `verify-otp:${(email || '').trim().toLowerCase()}`,
+      'verify-otp-ip',
+      { windowMs: 10 * 60 * 1000, emailMax: 5, ipMax: 15 }
+    );
+    if (!rl.allowed) {
+      return c.json({ message: 'Too many incorrect attempts. Please request a new verification code.', retryAfter: rl.retryAfterSecs }, 429);
     }
 
     const check = await verifyOtpToken(otpToken, email, otp, c.env.JWT_SECRET, c.env.DB);
@@ -523,6 +551,15 @@ auth.post('/forgot-password/reset', validate(resetPasswordWithOtpSchema), async 
   const { resetToken, password } = c.get('body');
 
   try {
+    const ip = getClientIP(c);
+    if (ip !== 'unknown-ip') {
+      const rl = await checkRateLimit(c.env.DB, `pw-reset-ip:${ip}`, { windowMs: 15 * 60 * 1000, max: 10 });
+      if (!rl.allowed) {
+        c.header('Retry-After', String(rl.retryAfterSecs));
+        return c.json({ message: 'Too many password reset attempts. Please try again later.', retryAfter: rl.retryAfterSecs }, 429);
+      }
+    }
+
     let payload;
     try {
       payload = await verifyJWTRaw(resetToken, c.env.JWT_SECRET);
@@ -608,15 +645,26 @@ auth.put('/profile', verifyUser(), validate(updateProfileSchema), async (c) => {
 auth.put('/change-password', verifyUser(), validate(changePasswordSchema), async (c) => {
   const { currentPassword, newPassword } = c.get('body');
   const user = c.get('user');
+  const rlKey = `pw-change:${user.id}`;
 
   try {
+    const rl = await checkRateLimit(c.env.DB, rlKey, { windowMs: 15 * 60 * 1000, max: 5, recordOnCheck: false });
+    if (!rl.allowed) {
+      c.header('Retry-After', String(rl.retryAfterSecs));
+      return c.json({ message: 'Too many password change attempts. Please try again later.', retryAfter: rl.retryAfterSecs }, 429);
+    }
+
     const full = await c.env.DB.prepare('SELECT password FROM users WHERE id = ?').bind(user.id).first();
     if (!full) return c.json({ message: 'User not found.' }, 404);
 
     const isMatch = await comparePassword(currentPassword, full.password);
-    if (!isMatch) return c.json({ message: 'Current password is incorrect.' }, 401);
+    if (!isMatch) {
+      await recordRateLimitAttempt(c.env.DB, rlKey);
+      return c.json({ message: 'Current password is incorrect.' }, 401);
+    }
     if (currentPassword === newPassword) return c.json({ message: 'New password must be different from your current password.' }, 400);
 
+    await clearRateLimit(c.env.DB, rlKey);
     const hashed = await hashPassword(newPassword);
     await c.env.DB.prepare('UPDATE users SET password = ?, updatedAt = ? WHERE id = ?').bind(hashed, now(), user.id).run();
 
@@ -632,13 +680,24 @@ auth.put('/change-password', verifyUser(), validate(changePasswordSchema), async
 auth.delete('/profile', verifyUser(), validate(deleteAccountSchema), async (c) => {
   const { password } = c.get('body');
   const user = c.get('user');
+  const rlKey = `acct-del:${user.id}`;
 
   try {
+    const rl = await checkRateLimit(c.env.DB, rlKey, { windowMs: 15 * 60 * 1000, max: 5, recordOnCheck: false });
+    if (!rl.allowed) {
+      c.header('Retry-After', String(rl.retryAfterSecs));
+      return c.json({ message: 'Too many account deletion attempts. Please try again later.', retryAfter: rl.retryAfterSecs }, 429);
+    }
+
     const full = await c.env.DB.prepare('SELECT password FROM users WHERE id = ?').bind(user.id).first();
     if (!full) return c.json({ message: 'User not found.' }, 404);
 
     const isMatch = await comparePassword(password, full.password);
-    if (!isMatch) return c.json({ message: 'Incorrect password. Account deletion cancelled.' }, 401);
+    if (!isMatch) {
+      await recordRateLimitAttempt(c.env.DB, rlKey);
+      return c.json({ message: 'Incorrect password. Account deletion cancelled.' }, 401);
+    }
+    await clearRateLimit(c.env.DB, rlKey);
 
     // 1. Block deletion if outstanding unpaid balance exists
     const debtRow = await c.env.DB.prepare(

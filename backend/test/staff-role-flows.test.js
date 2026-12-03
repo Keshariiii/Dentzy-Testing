@@ -2,23 +2,26 @@ import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { SignJWT } from 'jose';
 import app from '../src/index.js';
-import { hashPassword } from '../src/utils/crypto.js';
+import { hashPassword, passwordVersion } from '../src/utils/crypto.js';
 
 describe('Staff Role-Based Flows, Profile Lock, Department Isolation & Delivery Queue', () => {
   const staffSecret = 'test-staff-secret-key-staff-role-flows';
   const adminSecret = 'test-admin-secret-key-staff-role-flows';
   const userSecret = 'test-user-secret-key-staff-role-flows';
 
+  let staffTable;
+  let usersTable;
+
   const createToken = async (payload, secret = staffSecret) => {
-    return new SignJWT(payload)
+    const staffRow = secret === staffSecret && payload?.id ? staffTable?.get(payload.id) : null;
+    const pv = staffRow?.password ? passwordVersion(staffRow.password) : undefined;
+    return new SignJWT({ ...(pv ? { pv } : {}), ...payload })
       .setProtectedHeader({ alg: 'HS256' })
       .setIssuedAt()
       .setExpirationTime('2h')
       .sign(new TextEncoder().encode(secret));
   };
 
-  let staffTable;
-  let usersTable;
   let ordersTable;
   let deliveryTasksTable;
   let paymentsTable;

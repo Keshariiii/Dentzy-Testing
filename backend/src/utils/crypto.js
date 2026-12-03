@@ -72,9 +72,10 @@ async function consumeOneTimeToken(db, hmac, expiresAtMs, label) {
 
 export const createCaptchaToken = async (text, secret) => {
   const expiresAt = Date.now() + 5 * 60 * 1000;
-  const payload = `${text.toUpperCase()}:${expiresAt}`;
-  const hmac = await hmacSHA256(secret, payload);
-  return `${payload}:${hmac}`;
+  const nonce = crypto.randomUUID().slice(0, 8);
+  const codeCommit = await hmacSHA256(secret, `cap:${text.trim().toUpperCase()}:${expiresAt}:${nonce}`);
+  const sig = await hmacSHA256(secret, `ctok:${nonce}:${expiresAt}:${codeCommit}`);
+  return `${nonce}:${expiresAt}:${codeCommit}:${sig}`;
 };
 
 export const verifyCaptchaToken = async (token, userInput, secret, db = null) => {
@@ -82,22 +83,23 @@ export const verifyCaptchaToken = async (token, userInput, secret, db = null) =>
     return { valid: false, message: 'CAPTCHA code is required.' };
 
   const parts = token.split(':');
-  if (parts.length !== 3)
+  if (parts.length !== 4)
     return { valid: false, message: 'Invalid CAPTCHA. Please refresh and try again.' };
 
-  const [expectedCode, expiresAtStr, hmac] = parts;
+  const [nonce, expiresAtStr, codeCommit, sig] = parts;
   const expiresAtMs = parseInt(expiresAtStr, 10);
-  if (Date.now() > expiresAtMs)
+  if (!Number.isFinite(expiresAtMs) || Date.now() > expiresAtMs)
     return { valid: false, message: 'CAPTCHA expired. Please refresh and try again.' };
 
-  const expectedHmac = await hmacSHA256(secret, `${expectedCode}:${expiresAtStr}`);
-  if (!timingSafeEqualStr(hmac, expectedHmac))
+  const expectedSig = await hmacSHA256(secret, `ctok:${nonce}:${expiresAtMs}:${codeCommit}`);
+  if (!timingSafeEqualStr(sig, expectedSig))
     return { valid: false, message: 'CAPTCHA security check failed. Please refresh.' };
 
-  if (userInput.trim().toUpperCase() !== expectedCode)
+  const expectedCommit = await hmacSHA256(secret, `cap:${userInput.trim().toUpperCase()}:${expiresAtMs}:${nonce}`);
+  if (!timingSafeEqualStr(codeCommit, expectedCommit))
     return { valid: false, message: 'Incorrect CAPTCHA code. Please try again.' };
 
-  return consumeOneTimeToken(db, hmac, expiresAtMs, 'CAPTCHA');
+  return consumeOneTimeToken(db, sig, expiresAtMs, 'CAPTCHA');
 };
 
 const formatOtpSubject = (email, scope = '') => {
@@ -108,20 +110,22 @@ const formatOtpSubject = (email, scope = '') => {
 // ── Email OTP Token (HMAC-SHA256, 5 min expiry) ─────────────────────────────
 export const createOtpToken = async (email, otp, secret, scope = '') => {
   const expiresAt = Date.now() + 5 * 60 * 1000;
-  const payload = `${formatOtpSubject(email, scope)}:${otp}:${expiresAt}`;
-  const hmac = await hmacSHA256(secret, payload);
-  return `${payload}:${hmac}`;
+  const nonce = crypto.randomUUID().slice(0, 8);
+  const subject = formatOtpSubject(email, scope);
+  const otpCommit = await hmacSHA256(secret, `otp:${subject}:${String(otp).trim()}:${expiresAt}:${nonce}`);
+  const sig = await hmacSHA256(secret, `tok:${subject}:${nonce}:${expiresAt}:${otpCommit}`);
+  return `${subject}:${nonce}:${expiresAt}:${otpCommit}:${sig}`;
 };
 
-export const verifyOtpToken = async (token, userEmail, userOtp, secret, db = null, scope = '') => {
-  if (!token || !userEmail || !userOtp)
-    return { valid: false, message: 'Email and 6-digit OTP code are required.' };
+async function parseAndVerifyOtpBinding(token, userEmail, secret, scope = '') {
+  if (!token || !userEmail)
+    return { valid: false, message: 'Email and OTP token are required.' };
 
   const parts = token.split(':');
-  if (parts.length !== 4)
+  if (parts.length !== 5)
     return { valid: false, message: 'Invalid or malformed OTP token. Please request a new code.' };
 
-  const [storedSubject, expectedOtp, expiresAtStr, hmac] = parts;
+  const [storedSubject, nonce, expiresAtStr, otpCommit, sig] = parts;
   const expiresAtMs = parseInt(expiresAtStr, 10);
 
   if (storedSubject !== formatOtpSubject(userEmail, scope))
@@ -130,14 +134,31 @@ export const verifyOtpToken = async (token, userEmail, userOtp, secret, db = nul
   if (!Number.isFinite(expiresAtMs) || Date.now() > expiresAtMs)
     return { valid: false, message: 'Verification code has expired. Please request a new one.' };
 
-  const expectedHmac = await hmacSHA256(secret, `${storedSubject}:${expectedOtp}:${expiresAtStr}`);
-  if (!timingSafeEqualStr(hmac, expectedHmac))
+  const expectedSig = await hmacSHA256(secret, `tok:${storedSubject}:${nonce}:${expiresAtMs}:${otpCommit}`);
+  if (!timingSafeEqualStr(sig, expectedSig))
     return { valid: false, message: 'Security check failed. Please request a new code.' };
 
-  if (String(userOtp).trim() !== expectedOtp)
+  return { valid: true, storedSubject, nonce, expiresAtMs, otpCommit, sig };
+}
+
+export const verifyOtpTokenBinding = async (token, userEmail, secret, scope = '') => {
+  const res = await parseAndVerifyOtpBinding(token, userEmail, secret, scope);
+  return res.valid ? { valid: true } : { valid: false, message: res.message };
+};
+
+export const verifyOtpToken = async (token, userEmail, userOtp, secret, db = null, scope = '') => {
+  if (!token || !userEmail || !userOtp)
+    return { valid: false, message: 'Email and 6-digit OTP code are required.' };
+
+  const binding = await parseAndVerifyOtpBinding(token, userEmail, secret, scope);
+  if (!binding.valid) return { valid: false, message: binding.message };
+
+  const { storedSubject, nonce, expiresAtMs, otpCommit, sig } = binding;
+  const expectedOtpCommit = await hmacSHA256(secret, `otp:${storedSubject}:${String(userOtp).trim()}:${expiresAtMs}:${nonce}`);
+  if (!timingSafeEqualStr(otpCommit, expectedOtpCommit))
     return { valid: false, message: 'Invalid verification code. Please check your email and try again.' };
 
-  return consumeOneTimeToken(db, hmac, expiresAtMs, 'Verification code');
+  return consumeOneTimeToken(db, sig, expiresAtMs, 'Verification code');
 };
 
 // ── Password Reset JWT Token (15 min expiry) ────────────────────────────────

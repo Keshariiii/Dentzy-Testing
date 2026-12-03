@@ -40,7 +40,7 @@ describe('Role-Based Maintenance Mode API Matrix', () => {
               return {
                 first: async () => {
                   if (query.includes('FROM staff WHERE id = ?')) {
-                    return { id: args[0], username: 'staff1', displayName: 'Staff One', status: 'active' };
+                    return { id: args[0], username: 'staff1', displayName: 'Staff One', designation: 'Receptionist', status: 'active' };
                   }
                   if (query.includes('FROM users WHERE id = ?')) {
                     return { id: args[0], name: 'Dr. Dentist', email: 'dentist@dentzy.in', status: 'approved' };

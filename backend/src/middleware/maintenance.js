@@ -2,6 +2,7 @@
 import { verifyJWT } from '../utils/crypto.js';
 import { isExecutiveRole } from '../utils/roles.js';
 import { extractToken } from '../utils/cookies.js';
+import { isTokenRevoked } from '../utils/rateLimit.js';
 
 // ponytail: Reusable response builder keeping payload standardized across all blocked routes
 export const buildMaintenance503 = (c, maintenance, affectedRole) => {
@@ -68,7 +69,7 @@ export const maintenanceGuard = () => async (c, next) => {
     if (adminToken && c.env.ADMIN_JWT_SECRET) {
       try {
         const payload = await verifyJWT(adminToken, c.env.ADMIN_JWT_SECRET);
-        if (payload?.role === 'admin') {
+        if (payload?.role === 'admin' && !(await isTokenRevoked(c.env.DB, payload.jti))) {
           return next();
         }
       } catch {}
@@ -78,7 +79,7 @@ export const maintenanceGuard = () => async (c, next) => {
     if (staffToken && c.env.STAFF_JWT_SECRET) {
       try {
         const payload = await verifyJWT(staffToken, c.env.STAFF_JWT_SECRET);
-        if (payload?.role === 'staff') {
+        if (payload?.role === 'staff' && !(await isTokenRevoked(c.env.DB, payload.jti))) {
           if (staffBlocked) {
             // ponytail: CEO and CTO bypass staff maintenance lock for operational oversight
             if (payload.id) {
@@ -98,7 +99,7 @@ export const maintenanceGuard = () => async (c, next) => {
     if (dentistToken && c.env.JWT_SECRET) {
       try {
         const payload = await verifyJWT(dentistToken, c.env.JWT_SECRET);
-        if (payload?.id) {
+        if (payload?.id && !(await isTokenRevoked(c.env.DB, payload.jti))) {
           if (dentistBlocked) {
             return buildMaintenance503(c, maintenance, 'dentist');
           }
@@ -141,7 +142,7 @@ export const maintenanceGuard = () => async (c, next) => {
       if (adminToken && c.env.ADMIN_JWT_SECRET) {
         try {
           const payload = await verifyJWT(adminToken, c.env.ADMIN_JWT_SECRET);
-          if (payload?.role === 'admin') {
+          if (payload?.role === 'admin' && !(await isTokenRevoked(c.env.DB, payload.jti))) {
             return next();
           }
         } catch {}
@@ -151,7 +152,7 @@ export const maintenanceGuard = () => async (c, next) => {
       if (staffToken && c.env.STAFF_JWT_SECRET) {
         try {
           const payload = await verifyJWT(staffToken, c.env.STAFF_JWT_SECRET);
-          if (payload.role === 'staff' && payload.id) {
+          if (payload.role === 'staff' && payload.id && !(await isTokenRevoked(c.env.DB, payload.jti))) {
             const staffRow = await c.env.DB.prepare('SELECT designation, status FROM staff WHERE id = ?').bind(payload.id).first();
             if (staffRow && staffRow.status === 'active' && isExecutiveRole(staffRow.designation)) {
               return next();

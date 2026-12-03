@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import { CANONICAL_STAFF_DESIGNATIONS } from '../utils/roles.js';
+import { CANONICAL_STAFF_DESIGNATIONS, isValidStaffDesignation } from '../utils/roles.js';
+import { changePasswordSchema } from './auth.js';
+
+const strongPasswordSchema = changePasswordSchema.shape.newPassword;
 
 export const adminLoginSchema = z.object({
   username: z.string().min(1, 'Please enter username and password.').max(128, 'Username is too long (max 128 characters).'),
@@ -59,7 +62,7 @@ export const createStaffSchema = z.object({
   password: z.string().min(8, 'Password must be at least 8 characters.').max(100),
   displayName: z.string().trim().min(1, 'Display name is required.').max(100),
   email: z.string().email('Invalid email.').optional().or(z.literal('')).default(''),
-  designation: z.string().min(1, 'Designation is required.').max(50).default('Lab Assistant'),
+  designation: z.string().min(1, 'Designation is required.').max(50).default('Ceramic').refine(isValidStaffDesignation, { message: 'Invalid staff designation.' }),
 });
 
 // ponytail: validate maintenance mode configuration at edge boundary with minimal overhead
@@ -87,8 +90,16 @@ export const batchPaymentSchema = z.object({
 export const editStaffSchema = z.object({
   displayName: z.string().trim().min(1).max(100).optional(),
   email: z.string().trim().max(150).refine(v => !v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), 'Invalid email.').optional(),
-  designation: z.string().trim().min(1).max(50).optional(),
-  password: z.string().max(128).optional(),
+  designation: z.string().trim().min(1).max(50).refine(isValidStaffDesignation, { message: 'Invalid staff designation.' }).optional(),
+  password: z.string().max(128).optional().superRefine((val, ctx) => {
+    if (!val || val.trim().length === 0) return;
+    const res = strongPasswordSchema.safeParse(val.trim());
+    if (!res.success) {
+      for (const issue of res.error.issues) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: issue.message });
+      }
+    }
+  }),
 });
 
 export const attendanceSchema = z.object({

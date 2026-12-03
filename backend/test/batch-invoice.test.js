@@ -268,7 +268,7 @@ describe('Batch Payments Invoicing API', () => {
       DB: {
         prepare: (query) => ({
           bind: (id) => ({
-            first: async () => (query.includes('FROM staff WHERE id = ?') ? { id, status: 'active' } : null),
+            first: async () => (query.includes('FROM staff WHERE id = ?') ? { id, status: 'active', designation: 'Receptionist' } : null),
             all: async () => ({ results: mockBatchPayments }),
           }),
         }),

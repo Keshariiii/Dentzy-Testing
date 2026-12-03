@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { validate } from '../middleware/validate.js';
-import { verifyAdmin } from '../middleware/auth.js';
+import { verifyAdmin, adminPasswordVersion } from '../middleware/auth.js';
 import {
   adminLoginSchema,
   rejectUserSchema,
@@ -22,7 +22,7 @@ import logger, { auditLog } from '../utils/logger.js';
 import { sendUserApprovedEmail, sendUserRejectedEmail, sendPaymentReminderEmail, sendStaffWelcomeEmail } from '../utils/email.js';
 import { checkRateLimit, getClientIP, recordRateLimitAttempt, clearRateLimit, revokeToken } from '../utils/rateLimit.js';
 import { calculateOrderAmount } from '../utils/pricing.js';
-import { inferDepartment, isExecutiveRole } from '../utils/roles.js';
+import { inferDepartment, isExecutiveRole, generateCaseId, escapeLike } from '../utils/roles.js';
 import { cookieHeader, clearCookieHeader, extractToken } from '../utils/cookies.js';
 import { safeWait } from '../utils/worker.js';
 
@@ -108,13 +108,19 @@ function formatUserForAdmin(u) {
 admin.post('/login', validate(adminLoginSchema), async (c) => {
   const { username, password } = c.get('body');
 
-  // Rate limit: 5 failed admin login attempts per 15 min per IP
+  // Rate limit: 5 failed admin login attempts per 15 min per IP+username (and per IP when resolved)
   const ip = getClientIP(c);
-  const rlKey = `admin-login:${ip}`;
-  const rl = await checkRateLimit(c.env.DB, rlKey, { windowMs: 15 * 60 * 1000, max: 5, recordOnCheck: false });
-  if (!rl.allowed) {
-    c.header('Retry-After', String(rl.retryAfterSecs));
-    return c.json({ message: `Too many login attempts. Please try again in ${Math.ceil(rl.retryAfterSecs / 60)} minute(s).`, retryAfter: rl.retryAfterSecs }, 429);
+  const rlUserKey = `admin-login:${ip}:${username.trim().toLowerCase()}`;
+  const rlIpKey = ip !== 'unknown-ip' ? `admin-login-ip:${ip}` : null;
+  const checks = [checkRateLimit(c.env.DB, rlUserKey, { windowMs: 15 * 60 * 1000, max: 5, recordOnCheck: false })];
+  if (rlIpKey) {
+    checks.push(checkRateLimit(c.env.DB, rlIpKey, { windowMs: 15 * 60 * 1000, max: 10, recordOnCheck: false }));
+  }
+  const rlResults = await Promise.all(checks);
+  const blocked = rlResults.find(r => !r.allowed);
+  if (blocked) {
+    c.header('Retry-After', String(blocked.retryAfterSecs));
+    return c.json({ message: `Too many login attempts. Please try again in ${Math.ceil(blocked.retryAfterSecs / 60)} minute(s).`, retryAfter: blocked.retryAfterSecs }, 429);
   }
 
   if (!c.env.ADMIN_USERNAME || !c.env.ADMIN_PASSWORD || !c.env.ADMIN_JWT_SECRET) {
@@ -126,13 +132,16 @@ admin.post('/login', validate(adminLoginSchema), async (c) => {
   const isPassValid = await safeCompare(password, c.env.ADMIN_PASSWORD);
 
   if (!isUserValid || !isPassValid) {
-    await recordRateLimitAttempt(c.env.DB, rlKey);
+    await recordRateLimitAttempt(c.env.DB, rlUserKey);
+    if (rlIpKey) await recordRateLimitAttempt(c.env.DB, rlIpKey);
     return c.json({ message: 'Invalid admin credentials.' }, 401);
   }
 
-  await clearRateLimit(c.env.DB, rlKey);
+  await clearRateLimit(c.env.DB, rlUserKey);
+  if (rlIpKey) await clearRateLimit(c.env.DB, rlIpKey);
 
-  const token = await signJWT({ role: 'admin', username }, c.env.ADMIN_JWT_SECRET, '8h');
+  const apv = await adminPasswordVersion(c.env.ADMIN_PASSWORD);
+  const token = await signJWT({ role: 'admin', username, apv }, c.env.ADMIN_JWT_SECRET, '8h');
 
   auditLog('ADMIN_LOGIN', { username });
   c.header('Set-Cookie', cookieHeader('dentzy_admin_jwt', token, 8 * 60 * 60 * 1000, c.env));
@@ -461,8 +470,9 @@ admin.get('/orders', verifyAdmin(), async (c) => {
     if (status && status !== 'all') { sql += ' AND o.status = ?'; params.push(status); }
     if (stage && stage !== 'all') { sql += ' AND o.stage = ?'; params.push(stage); }
     if (search) {
-      sql += ' AND (o.patientName LIKE ? OR o.caseId LIKE ?)';
-      params.push(`%${search}%`, `%${search}%`);
+      const escapedSearch = escapeLike(search);
+      sql += " AND (o.patientName LIKE ? ESCAPE '\\' OR o.caseId LIKE ? ESCAPE '\\')";
+      params.push(`%${escapedSearch}%`, `%${escapedSearch}%`);
     }
     sql += ' ORDER BY o.createdAt DESC LIMIT ?';
     params.push(limit);
@@ -567,9 +577,7 @@ admin.post('/orders', verifyAdmin(), validate(createOrderSchema), async (c) => {
     });
     const finalAmount = (amount && amount > 0) ? amount : autoAmount;
 
-    const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-    const random = Array.from(crypto.getRandomValues(new Uint8Array(3)), b => b.toString(36)).join('').substring(0, 4).toUpperCase();
-    const caseId = `DZ-${datePart}-${random}`;
+    const caseId = generateCaseId();
     const id = newId();
     const ts = now();
     const safeService = serviceType || 'Other';
@@ -591,14 +599,23 @@ admin.post('/orders', verifyAdmin(), validate(createOrderSchema), async (c) => {
       priority === 'Urgent' || body.is_urgent ? 1 : 0, assignedDept, assignedStaffId, ts, ts
     ).run();
 
-    const order = await c.env.DB.prepare('SELECT * FROM lab_orders WHERE id = ?').bind(id).first();
-
     // Auto-create payment entry for this order with calculated/specified amount
     const paymentId = newId();
     await c.env.DB.prepare(
       `INSERT INTO payments (id, ownerId, patientName, caseId, invoiceNumber, amount, currency, status, invoiceDate, dueDate, description, createdAt, updatedAt)
        VALUES (?, ?, ?, ?, ?, ?, 'INR', 'Pending', ?, ?, '', ?, ?)`
     ).bind(paymentId, dentistId, patientName, caseId, `INV-${caseId}`, finalAmount, ts, dueDate || null, ts, ts).run();
+
+    if (!creditOverride) {
+      const postDebt = await getDoctorDebt(c.env.DB, dentistId);
+      if (postDebt >= CREDIT_LIMIT) {
+        await c.env.DB.prepare('DELETE FROM payments WHERE id = ?').bind(paymentId).run();
+        await c.env.DB.prepare('DELETE FROM lab_orders WHERE id = ?').bind(id).run();
+        return c.json({ message: 'Credit limit exceeded. Settle outstanding dues before placing new orders.', code: 'CREDIT_LIMIT_EXCEEDED', totalUnpaid: postDebt }, 403);
+      }
+    }
+
+    const order = await c.env.DB.prepare('SELECT * FROM lab_orders WHERE id = ?').bind(id).first();
 
     auditLog('ORDER_CREATED', { orderId: id, caseId, dentistId, adminUsername: c.get('admin').username });
 
@@ -888,8 +905,9 @@ admin.get('/payments', verifyAdmin(), async (c) => {
       params.push(`${month}%`);
     }
     if (search) {
-      sql += ' AND (o.patientName LIKE ? OR o.caseId LIKE ? OR u.name LIKE ? OR u.clinicName LIKE ?)';
-      params.push(`%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`);
+      const escapedSearch = escapeLike(search);
+      sql += " AND (o.patientName LIKE ? ESCAPE '\\' OR o.caseId LIKE ? ESCAPE '\\' OR u.name LIKE ? ESCAPE '\\' OR u.clinicName LIKE ? ESCAPE '\\')";
+      params.push(`%${escapedSearch}%`, `%${escapedSearch}%`, `%${escapedSearch}%`, `%${escapedSearch}%`);
     }
     sql += ' ORDER BY o.createdAt DESC LIMIT ?';
     params.push(limit);
@@ -1218,9 +1236,6 @@ admin.patch('/staff/:id', verifyAdmin(), validate(editStaffSchema), async (c) =>
   }
   if (designation !== undefined) { updates.push('designation = ?'); binds.push(designation); }
   if (password && password.trim().length > 0) {
-    if (password.trim().length < 8) {
-      return c.json({ message: 'Password must be at least 8 characters long.' }, 400);
-    }
     const hashed = await hashPassword(password.trim());
     updates.push('password = ?');
     binds.push(hashed);
@@ -1368,6 +1383,10 @@ admin.get('/staff/:id/attendance', verifyAdmin(), async (c) => {
     const staffId = c.req.param('id');
     const month = c.req.query('month'); // optional YYYY-MM filter
 
+    if (month && !/^\d{4}-\d{2}$/.test(month)) {
+      return c.json({ message: 'Month must be in YYYY-MM format.' }, 400);
+    }
+
     let sql = 'SELECT * FROM staff_attendance WHERE staff_id = ?';
     const params = [staffId];
 
@@ -1469,6 +1488,9 @@ admin.delete('/staff/inventory/:id', verifyAdmin(), async (c) => {
 admin.get('/staff/metrics', verifyAdmin(), async (c) => {
   try {
     const month = c.req.query('month') || new Date().toISOString().slice(0, 7); // YYYY-MM
+    if (!/^\d{4}-\d{2}$/.test(month)) {
+      return c.json({ message: 'Month must be in YYYY-MM format.' }, 400);
+    }
 
     // Cases processed per active staff this month (exclude archived/inactive staff)
     const { results: caseResults } = await c.env.DB.prepare(`
