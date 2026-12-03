@@ -370,6 +370,13 @@ const StaffManagementView = ({
     return groups;
   }, [statusFilteredStaff, staffSearch]);
 
+  const filteredArchivedStaff = useMemo(
+    () => (staffStatusFilter === 'inactive'
+      ? statusFilteredStaff.filter(s => matchesStaffQuery(s, staffSearch))
+      : []),
+    [statusFilteredStaff, staffStatusFilter, staffSearch]
+  );
+
   const activeAttendanceStaff = useMemo(
     () => (staffList || []).filter(s => s.status === 'active'),
     [staffList]
@@ -477,19 +484,20 @@ const StaffManagementView = ({
             <StaffRowSkeleton count={5} />
           ) : staffStatusFilter === 'inactive' ? (
             /* ── Archived / Inactive Staff List ── */
-            statusFilteredStaff.filter(s =>
-              (s.displayName || '').toLowerCase().includes((staffSearch || '').toLowerCase()) ||
-              (s.username || '').toLowerCase().includes((staffSearch || '').toLowerCase()) ||
-              (s.designation || '').toLowerCase().includes((staffSearch || '').toLowerCase())
-            ).length === 0 ? (
-              <EmptyState compact variant="generic" message="No archived staff accounts found." />
+            filteredArchivedStaff.length === 0 ? (
+              staffSearch.trim() && archivedStaffCount > 0 ? (
+                <EmptyState
+                  compact
+                  variant="search"
+                  message="No matching archived staff."
+                  subtext="Try adjusting your search query."
+                />
+              ) : (
+                <EmptyState compact variant="generic" message="No archived staff accounts found." />
+              )
             ) : (
               <div style={{ display: 'grid', gap: '12px' }}>
-                {statusFilteredStaff.filter(s =>
-                  (s.displayName || '').toLowerCase().includes((staffSearch || '').toLowerCase()) ||
-                  (s.username || '').toLowerCase().includes((staffSearch || '').toLowerCase()) ||
-                  (s.designation || '').toLowerCase().includes((staffSearch || '').toLowerCase())
-                ).map(s => (
+                {filteredArchivedStaff.map(s => (
                   <DentzyRowCard
                     key={s.id}
                     avatarText={s.displayName || 'S'}
@@ -538,12 +546,21 @@ const StaffManagementView = ({
           ) : !activeDesignation ? (
             /* ── Designation Cards Grid (Strictly Active Staff Only) ── */
             Object.keys(designationGroups).length === 0 ? (
-              <EmptyState
-                compact
-                variant="generic"
-                message="No active staff members found."
-                subtext='Click "+ Add Staff" to create accounts.'
-              />
+              activeStaffCount > 0 ? (
+                <EmptyState
+                  compact
+                  variant="search"
+                  message="No matching staff members."
+                  subtext="Try adjusting your search query."
+                />
+              ) : (
+                <EmptyState
+                  compact
+                  variant="generic"
+                  message="No active staff members found."
+                  subtext='Click "+ Add Staff" to create accounts.'
+                />
+              )
             ) : (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '14px' }}>
                 {Object.entries(designationGroups).map(([designation, members]) => (
@@ -572,46 +589,50 @@ const StaffManagementView = ({
               <h3 style={{ margin: '0 0 16px 0', fontSize: '1rem', fontWeight: 700, color: '#1a3028' }}>
                 {activeDesignation} ({(designationGroups[activeDesignation] || []).length})
               </h3>
-              <div style={{ display: 'grid', gap: '12px' }}>
-                {(designationGroups[activeDesignation] || []).map(s => (
-                  <DentzyRowCard
-                    key={s.id}
-                    avatarText={s.displayName || 'S'}
-                    title={s.displayName}
-                    badge={s.employeeId && <DentzyCaseChip caseId={`#${s.employeeId}`} />}
-                    subtitle={`@${s.username}${s.email ? ` | ${s.email}` : ''}`}
-                    rightPills={<DentzyStatusPill type="account" status="active" label="active" />}
-                    actions={
-                      <>
-                        <TwentyFirstIconButton
-                          icon={Ico.pencil(14)}
-                          title="Edit Staff"
-                          ariaLabel={`Edit ${s.displayName}`}
-                          onClick={() => openEditModal(s)}
-                          size="sm"
-                          variant="soft"
-                        />
-                        <TwentyFirstIconButton
-                          icon={Ico.power(14)}
-                          title="Deactivate Staff"
-                          ariaLabel="Deactivate"
-                          onClick={() => handleToggleStatus(s)}
-                          size="sm"
-                          variant="secondary"
-                        />
-                        <TwentyFirstIconButton
-                          icon={Ico.trash(14)}
-                          title="Archive / Deactivate Staff"
-                          ariaLabel={`Delete ${s.displayName}`}
-                          onClick={() => handleDeleteStaff(s)}
-                          size="sm"
-                          variant="danger"
-                        />
-                      </>
-                    }
-                  />
-                ))}
-              </div>
+              {(designationGroups[activeDesignation] || []).length === 0 ? (
+                <EmptyState compact variant="search" message="No matching staff in this designation." />
+              ) : (
+                <div style={{ display: 'grid', gap: '12px' }}>
+                  {(designationGroups[activeDesignation] || []).map(s => (
+                    <DentzyRowCard
+                      key={s.id}
+                      avatarText={s.displayName || 'S'}
+                      title={s.displayName}
+                      badge={s.employeeId && <DentzyCaseChip caseId={`#${s.employeeId}`} />}
+                      subtitle={`@${s.username}${s.email ? ` | ${s.email}` : ''}`}
+                      rightPills={<DentzyStatusPill type="account" status="active" label="active" />}
+                      actions={
+                        <>
+                          <TwentyFirstIconButton
+                            icon={Ico.pencil(14)}
+                            title="Edit Staff"
+                            ariaLabel={`Edit ${s.displayName}`}
+                            onClick={() => openEditModal(s)}
+                            size="sm"
+                            variant="soft"
+                          />
+                          <TwentyFirstIconButton
+                            icon={Ico.power(14)}
+                            title="Deactivate Staff"
+                            ariaLabel="Deactivate"
+                            onClick={() => handleToggleStatus(s)}
+                            size="sm"
+                            variant="secondary"
+                          />
+                          <TwentyFirstIconButton
+                            icon={Ico.trash(14)}
+                            title="Archive / Deactivate Staff"
+                            ariaLabel={`Delete ${s.displayName}`}
+                            onClick={() => handleDeleteStaff(s)}
+                            size="sm"
+                            variant="danger"
+                          />
+                        </>
+                      }
+                    />
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>

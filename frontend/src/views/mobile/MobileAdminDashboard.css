@@ -170,55 +170,6 @@
   flex-shrink: 0;
 }
 
-/* ── Search Bar ─────────────────────────────── */
-.ma-search-wrap { padding: 0 16px 8px; }
-
-.ma-search-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: #fff;
-  border: 1.5px solid var(--dz-color-border);
-  border-radius: 12px;
-  padding: 0 12px;
-  height: 40px;
-  color: var(--dz-color-text-light);
-  transition: border-color 0.2s;
-  outline: none !important;
-}
-
-.ma-search-bar:focus-within {
-  border-color: var(--color-primary, var(--dz-color-primary));
-  outline: none !important;
-  box-shadow: none !important;
-}
-
-.ma-search-input,
-.ma-search-input:focus,
-.ma-search-input:focus-visible {
-  flex: 1;
-  border: none !important;
-  background: none !important;
-  font-size: 0.82rem;
-  font-family: inherit;
-  color: var(--color-charcoal, var(--dz-color-charcoal));
-  outline: none !important;
-  box-shadow: none !important;
-  -webkit-appearance: none;
-  appearance: none;
-}
-
-.ma-search-input::placeholder { color: #cbd5e1; }
-
-.ma-search-clear {
-  border: none;
-  background: none;
-  color: var(--dz-color-text-light);
-  cursor: pointer;
-  padding: 0;
-  display: flex;
-}
-
 /* ── Filter Tabs ────────────────────────────── */
 .ma-tabs-wrap {
   padding: 0 16px 10px;

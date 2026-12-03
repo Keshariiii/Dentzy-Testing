@@ -743,7 +743,7 @@ const MobileAdminDashboard = () => {
       u?.adminNote?.startsWith('ACCOUNT_ARCHIVED') ||
       u?.adminNote?.startsWith('ACCOUNT_CLOSED');
     if (activeTab === 'archived' ? !isArch : isArch) return false;
-    const q = (search || '').toLowerCase();
+    const q = (search || '').trim().toLowerCase();
     return (
       (u?.name || '').toLowerCase().includes(q) ||
       (u?.email || '').toLowerCase().includes(q) ||
@@ -806,7 +806,9 @@ const MobileAdminDashboard = () => {
         g.payments.some(p =>
           (p.patientName || '').toLowerCase().includes(q) ||
           (p.caseId || '').toLowerCase().includes(q) ||
-          (p.referenceNumber || '').toLowerCase().includes(q)
+          (p.serviceType || '').toLowerCase().includes(q) ||
+          (p.referenceNumber || '').toLowerCase().includes(q) ||
+          (p.paymentMode || '').toLowerCase().includes(q)
         )
       )
       .sort((a, b) => b.totalBilled - a.totalBilled);

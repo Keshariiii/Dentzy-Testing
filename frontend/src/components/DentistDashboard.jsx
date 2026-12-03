@@ -111,14 +111,14 @@ const DentistDashboard = () => {
   const fetchOrders = useCallback(async () => {
     setOrdersLoading(true);
     try {
-      const q = search ? `&search=${encodeURIComponent(search)}` : '';
+      const q = activeTab === 'orders' && search ? `&search=${encodeURIComponent(search)}` : '';
       const res = await authFetch(`${DASH_URL}/orders?limit=50${q}`);
       if (res.ok) { const d = await res.json(); setOrders(d.orders || []); }
     } catch {}
     finally {
       setOrdersLoading(false);
     }
-  }, [authFetch, DASH_URL, search]);
+  }, [authFetch, DASH_URL, activeTab, search]);
 
   const fetchPayments = useCallback(async () => {
     setPaymentsLoading(true);

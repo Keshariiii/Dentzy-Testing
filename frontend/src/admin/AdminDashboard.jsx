@@ -717,7 +717,7 @@ const AdminDashboard = () => {
       u?.adminNote?.startsWith('ACCOUNT_ARCHIVED') ||
       u?.adminNote?.startsWith('ACCOUNT_CLOSED');
     if (activeTab === 'archived' ? !isArch : isArch) return false;
-    const q = (search || '').toLowerCase();
+    const q = (search || '').trim().toLowerCase();
     return (
       (u?.name || '').toLowerCase().includes(q) ||
       (u?.email || '').toLowerCase().includes(q) ||
@@ -765,7 +765,9 @@ const AdminDashboard = () => {
         g.payments.some(p =>
           (p.patientName || '').toLowerCase().includes(q) ||
           (p.caseId || '').toLowerCase().includes(q) ||
-          (p.referenceNumber || '').toLowerCase().includes(q)
+          (p.serviceType || '').toLowerCase().includes(q) ||
+          (p.referenceNumber || '').toLowerCase().includes(q) ||
+          (p.paymentMode || '').toLowerCase().includes(q)
         )
       )
       .sort((a, b) => b.totalBilled - a.totalBilled);
@@ -1014,6 +1016,7 @@ const AdminDashboard = () => {
                       setPaySearch('');
                     } else {
                       setDentistSubView('users');
+                      setPaySearch('');
                     }
                   }}
                   backLabel={drillDentistPayments ? 'Back to All Payments' : 'Back to Dentists'}
@@ -1031,6 +1034,18 @@ const AdminDashboard = () => {
                             setDrillDentistPayments(null);
                             setPaySearch('');
                           } else {
+                            const q = paySearch.trim().toLowerCase();
+                            if (q && !(paymentData.payments || []).some(p =>
+                              (p.ownerId || p.owner?._id) === val && (
+                                (p.patientName || '').toLowerCase().includes(q) ||
+                                (p.caseId || '').toLowerCase().includes(q) ||
+                                (p.serviceType || '').toLowerCase().includes(q) ||
+                                (p.referenceNumber || '').toLowerCase().includes(q) ||
+                                (p.paymentMode || '').toLowerCase().includes(q)
+                              )
+                            )) {
+                              setPaySearch('');
+                            }
                             const found = users.find(u => (u._id || u.id) === val) || dentistPaymentGroups.find(d => (d._id || d.id) === val);
                             if (found) setDrillDentistPayments(found);
                           }
@@ -1302,7 +1317,19 @@ const AdminDashboard = () => {
                               key={d._id}
                               title={formatDoctorName(d.name, 'Unknown')}
                               subtitle={d.clinicName}
-                              onClick={() => setDrillDentistPayments(d)}
+                              onClick={() => {
+                                const q = paySearch.trim().toLowerCase();
+                                if (q && !d.payments.some(p =>
+                                  (p.patientName || '').toLowerCase().includes(q) ||
+                                  (p.caseId || '').toLowerCase().includes(q) ||
+                                  (p.serviceType || '').toLowerCase().includes(q) ||
+                                  (p.referenceNumber || '').toLowerCase().includes(q) ||
+                                  (p.paymentMode || '').toLowerCase().includes(q)
+                                )) {
+                                  setPaySearch('');
+                                }
+                                setDrillDentistPayments(d);
+                              }}
                               rightPills={
                                 <>
                                   <DentzyStatusPill type="clinic" label={`Billed ${formatINR(d.totalBilled)}`} />
@@ -1332,6 +1359,7 @@ const AdminDashboard = () => {
                       setOrderSearch('');
                     } else {
                       setDentistSubView('users');
+                      setOrderSearch('');
                     }
                   }}
                   backLabel={drillDentistOrders ? 'Back to All Lab Orders' : 'Back to Dentists'}
@@ -1402,7 +1430,21 @@ const AdminDashboard = () => {
                               key={d._id}
                               title={formatDoctorName(d.name, 'Unknown')}
                               subtitle={d.clinicName}
-                              onClick={() => setDrillDentistOrders(d)}
+                              onClick={() => {
+                                const q = orderSearch.trim().toLowerCase();
+                                if (q && (
+                                  (d.name || '').toLowerCase().includes(q) ||
+                                  (d.clinicName || '').toLowerCase().includes(q) ||
+                                  !d.orders.some(o =>
+                                    (o.patientName || '').toLowerCase().includes(q) ||
+                                    (o.caseId || '').toLowerCase().includes(q) ||
+                                    (o.serviceType || '').toLowerCase().includes(q)
+                                  )
+                                )) {
+                                  setOrderSearch('');
+                                }
+                                setDrillDentistOrders(d);
+                              }}
                               rightPills={
                                 <>
                                   {inProgress > 0 && <DentzyStatusPill status="In Progress" label={`${inProgress} In Progress`} type="workflow" />}

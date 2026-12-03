@@ -152,7 +152,7 @@ const MobileDashboard = () => {
     setOrdersLoading(true);
     setError(null);
     try {
-      const q = search ? `&search=${encodeURIComponent(search)}` : '';
+      const q = activeTab === 'orders' && search ? `&search=${encodeURIComponent(search)}` : '';
       const res = await authFetch(`${DASH_URL}/orders?limit=50${q}`);
       if (res.ok) { const d = await res.json(); setOrders(d.orders || []); }
       else setError('Failed to load orders');
@@ -160,7 +160,7 @@ const MobileDashboard = () => {
     finally {
       setOrdersLoading(false);
     }
-  }, [authFetch, DASH_URL, search]);
+  }, [authFetch, DASH_URL, activeTab, search]);
 
   const fetchPayments = useCallback(async () => {
     setPaymentsLoading(true);
