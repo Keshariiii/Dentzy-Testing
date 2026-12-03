@@ -92,6 +92,7 @@ const AdminDashboard = () => {
   const [actionLoading, setActionLoading] = useState(null);
   const [sortOrder, setSortOrder] = useState('desc');
   const [search, setSearch] = useState('');
+  const [orderSearch, setOrderSearch] = useState('');
 
   const [liveNotifs, setLiveNotifs] = useState([]);
   const [visiblePw, setVisiblePw] = useState(null);
@@ -259,15 +260,12 @@ const AdminDashboard = () => {
     setLoadingPayments(true);
     try {
       const params = new URLSearchParams({ limit: '200' });
-      if (payFilterStatus !== 'all') params.set('status', payFilterStatus);
-      if (payFilterMode !== 'all') params.set('mode', payFilterMode);
-      if (paySearch) params.set('search', paySearch);
       const res = await authFetchRef.current(`${ADMIN_API}/payments?${params}`);
       if (res.ok) { const d = await res.json(); setPaymentData(d); }
     } catch { } finally {
       setLoadingPayments(false);
     }
-  }, [ADMIN_API, payFilterStatus, payFilterMode, paySearch]);
+  }, [ADMIN_API]);
 
   /* ── Notice bar fetch ───────────────────────────────────────────────── */
   const fetchNotice = useCallback(async () => {
@@ -400,13 +398,6 @@ const AdminDashboard = () => {
     fetchUsers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, sortOrder]);
-
-  // Re-fetch payments when filters change
-  useEffect(() => {
-    if (!admin?.username || adminView !== 'payments') return;
-    fetchPayments();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [payFilterStatus, payFilterMode]);
 
   // Refs for SSE callbacks
   const fetchUsersRef = useRef(fetchUsers);
@@ -736,16 +727,28 @@ const AdminDashboard = () => {
 
   // ponytail: group orders/payments by dentist client-side
   const dentistOrderGroups = React.useMemo(() => {
+    const q = orderSearch.trim().toLowerCase();
     const map = {};
     (allOrders || []).forEach(o => {
       const id = o.owner?._id || o.ownerId || 'unknown';
       if (!map[id]) map[id] = { _id: id, name: o.owner?.name || o.dentistName || 'Unknown', clinicName: o.owner?.clinicName || '', orders: [] };
       map[id].orders.push(o);
     });
-    return Object.values(map).sort((a, b) => b.orders.length - a.orders.length);
-  }, [allOrders]);
+    return Object.values(map)
+      .filter(g => !q ||
+        g.name.toLowerCase().includes(q) ||
+        g.clinicName.toLowerCase().includes(q) ||
+        g.orders.some(o =>
+          (o.patientName || '').toLowerCase().includes(q) ||
+          (o.caseId || '').toLowerCase().includes(q) ||
+          (o.serviceType || '').toLowerCase().includes(q)
+        )
+      )
+      .sort((a, b) => b.orders.length - a.orders.length);
+  }, [allOrders, orderSearch]);
 
   const dentistPaymentGroups = React.useMemo(() => {
+    const q = paySearch.trim().toLowerCase();
     const map = {};
     (paymentData.payments || []).forEach(p => {
       const id = p.ownerId || p.owner?._id || 'unknown';
@@ -755,8 +758,18 @@ const AdminDashboard = () => {
       if (p.paymentStatus === 'Paid') map[id].totalCollected += (p.amount || 0);
       else map[id].totalPending += (p.amount || 0);
     });
-    return Object.values(map).sort((a, b) => b.totalBilled - a.totalBilled);
-  }, [paymentData.payments]);
+    return Object.values(map)
+      .filter(g => !q ||
+        g.name.toLowerCase().includes(q) ||
+        g.clinicName.toLowerCase().includes(q) ||
+        g.payments.some(p =>
+          (p.patientName || '').toLowerCase().includes(q) ||
+          (p.caseId || '').toLowerCase().includes(q) ||
+          (p.referenceNumber || '').toLowerCase().includes(q)
+        )
+      )
+      .sort((a, b) => b.totalBilled - a.totalBilled);
+  }, [paymentData.payments, paySearch]);
 
   const dentistMetricsMap = React.useMemo(() => {
     const map = {};
@@ -777,11 +790,21 @@ const AdminDashboard = () => {
 
   const filteredOrdersForDrill = React.useMemo(() => {
     if (!drillDentistOrders) return [];
-    return (allOrders || []).filter(o => (o.owner?._id || o.ownerId) === drillDentistOrders._id);
-  }, [allOrders, drillDentistOrders]);
+    const q = orderSearch.trim().toLowerCase();
+    return (allOrders || []).filter(o => {
+      if ((o.owner?._id || o.ownerId) !== drillDentistOrders._id) return false;
+      if (!q) return true;
+      return (
+        (o.patientName || '').toLowerCase().includes(q) ||
+        (o.caseId || '').toLowerCase().includes(q) ||
+        (o.serviceType || '').toLowerCase().includes(q)
+      );
+    });
+  }, [allOrders, drillDentistOrders, orderSearch]);
 
   const filteredPaymentsForDrill = React.useMemo(() => {
     if (!drillDentistPayments) return [];
+    const q = paySearch.trim().toLowerCase();
     return (paymentData.payments || []).filter(p => {
       const id = p.ownerId || p.owner?._id;
       if (id !== drillDentistPayments._id) return false;
@@ -792,9 +815,18 @@ const AdminDashboard = () => {
         const pMonth = pDate.slice(0, 7);
         if (pMonth && pMonth !== payFilterMonth) return false;
       }
+      if (q) {
+        return (
+          (p.patientName || '').toLowerCase().includes(q) ||
+          (p.caseId || '').toLowerCase().includes(q) ||
+          (p.serviceType || '').toLowerCase().includes(q) ||
+          (p.referenceNumber || '').toLowerCase().includes(q) ||
+          (p.paymentMode || '').toLowerCase().includes(q)
+        );
+      }
       return true;
     });
-  }, [paymentData.payments, drillDentistPayments, payFilterStatus, payFilterMode, payFilterMonth]);
+  }, [paymentData.payments, drillDentistPayments, payFilterStatus, payFilterMode, payFilterMonth, paySearch]);
 
   const adminName = admin?.username || 'Admin';
   const initials = (adminName || 'AD').slice(0, 2).toUpperCase();
@@ -825,13 +857,6 @@ const AdminDashboard = () => {
           setAdminView('settings');
           fetchStatsRef.current?.();
           fetchPaymentsRef.current?.();
-        }}
-        search={{
-          placeholder: 'Search users...',
-          value: search,
-          onChange: e => setSearch(e.target.value),
-          onClear: () => setSearch(''),
-          width: '300px',
         }}
         badges={
           maintenanceBadgeConfig?.enabled && (
@@ -986,6 +1011,7 @@ const AdminDashboard = () => {
                       setPayFilterStatus('all');
                       setPayFilterMode('all');
                       setPayFilterMonth('all');
+                      setPaySearch('');
                     } else {
                       setDentistSubView('users');
                     }
@@ -1003,6 +1029,7 @@ const AdminDashboard = () => {
                           const val = e.target.value;
                           if (val === 'all') {
                             setDrillDentistPayments(null);
+                            setPaySearch('');
                           } else {
                             const found = users.find(u => (u._id || u.id) === val) || dentistPaymentGroups.find(d => (d._id || d.id) === val);
                             if (found) setDrillDentistPayments(found);
@@ -1029,6 +1056,15 @@ const AdminDashboard = () => {
                     </div>
                   }
                 />
+
+                <div style={{ marginBottom: '12px', maxWidth: '340px' }}>
+                  <DentzySearchBar
+                    placeholder={drillDentistPayments ? 'Search patient, case ID, ref #...' : 'Search dentist, clinic, case ID...'}
+                    value={paySearch}
+                    onChange={(e) => setPaySearch(e.target.value)}
+                    onClear={() => setPaySearch('')}
+                  />
+                </div>
 
                 {drillDentistPayments && (
                   <div className="ad-pay-filters" style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '12px' }}>
@@ -1159,7 +1195,7 @@ const AdminDashboard = () => {
                   ) : drillDentistPayments ? (
                     /* Drill-down: single dentist's payment table */
                     filteredPaymentsForDrill.length === 0 ? (
-                      <EmptyState variant="payments" message="No payment records found." />
+                      <EmptyState variant="payments" message={paySearch.trim() ? 'No matching payments found.' : 'No payment records found.'} />
                     ) : (
                       <div>
                         <DentzyDataTable
@@ -1256,7 +1292,7 @@ const AdminDashboard = () => {
                   ) : (
                     /* Dentist cards overview for payments */
                     dentistPaymentGroups.length === 0 ? (
-                      <EmptyState variant="payments" message="No payment records found." />
+                      <EmptyState variant="payments" message={paySearch.trim() ? 'No matching payments found.' : 'No payment records found.'} />
                     ) : (
                       <div className="ad-user-list">
                         {dentistPaymentGroups.map(d => {
@@ -1293,12 +1329,21 @@ const AdminDashboard = () => {
                   onBack={() => {
                     if (drillDentistOrders) {
                       setDrillDentistOrders(null);
+                      setOrderSearch('');
                     } else {
                       setDentistSubView('users');
                     }
                   }}
                   backLabel={drillDentistOrders ? 'Back to All Lab Orders' : 'Back to Dentists'}
                 />
+                <div style={{ marginBottom: '12px', maxWidth: '340px' }}>
+                  <DentzySearchBar
+                    placeholder={drillDentistOrders ? 'Search patient, case ID, service...' : 'Search dentist, clinic, case ID...'}
+                    value={orderSearch}
+                    onChange={(e) => setOrderSearch(e.target.value)}
+                    onClear={() => setOrderSearch('')}
+                  />
+                </div>
                 <div className="ad-content">
                   {loadingOrders ? (
                     drillDentistOrders ? (
@@ -1313,7 +1358,7 @@ const AdminDashboard = () => {
                   ) : drillDentistOrders ? (
                     /* Drill-down: single dentist's orders table */
                     filteredOrdersForDrill.length === 0 ? (
-                      <EmptyState variant="orders" message="No orders for this dentist." />
+                      <EmptyState variant="orders" message={orderSearch.trim() ? 'No matching orders found.' : 'No orders for this dentist.'} />
                     ) : (
                       <DentzyDataTable
                         kpiItems={[
@@ -1345,7 +1390,7 @@ const AdminDashboard = () => {
                   ) : (
                     /* Dentist cards overview */
                     dentistOrderGroups.length === 0 ? (
-                      <EmptyState variant="orders" message="No lab orders found." />
+                      <EmptyState variant="orders" message={orderSearch.trim() ? 'No matching lab orders found.' : 'No lab orders found.'} />
                     ) : (
                       <div className="ad-user-list">
                         {dentistOrderGroups.map((d) => {
@@ -1377,6 +1422,14 @@ const AdminDashboard = () => {
             ) : adminView === 'dentists' ? (
               /* ── User Management View ────────────────────────────────── */
               <div>
+                <div style={{ marginBottom: '12px', maxWidth: '340px' }}>
+                  <DentzySearchBar
+                    placeholder="Search dentists by name, clinic, email..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    onClear={() => setSearch('')}
+                  />
+                </div>
 
                 {/* Tabs + sort — mirrors ud-tab-header / ud-controls */}
                 <div className="ad-controls">
@@ -1706,7 +1759,10 @@ const AdminDashboard = () => {
             fetchStats();
             fetchAllOrders();
             fetchPayments();
-            if (drillDentistOrders?._id === selectedUserId) setDrillDentistOrders(null);
+            if (drillDentistOrders?._id === selectedUserId) {
+              setDrillDentistOrders(null);
+              setOrderSearch('');
+            }
           }}
         />
       )}

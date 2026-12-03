@@ -32,3 +32,13 @@ describe('Dentist Portal search bar placement (PC & Mobile)', () => {
     assert.match(mob, /const renderPayments[\s\S]*?<DentzySearchBar/);
   });
 });
+
+describe('Admin PC search bar placement', () => {
+  it('removes global PortalNavbar search and renders DentzySearchBar in dentists, orders, and payments', () => {
+    const src = readSrc('admin/AdminDashboard.jsx');
+    assert.doesNotMatch(src, /<PortalNavbar[\s\S]*?search=\{\{/);
+    assert.match(src, /dentistSubView === 'payments'[\s\S]*?<DentzySearchBar/);
+    assert.match(src, /dentistSubView === 'orders'[\s\S]*?<DentzySearchBar/);
+    assert.match(src, /adminView === 'dentists' \?[\s\S]*?<DentzySearchBar/);
+  });
+});
