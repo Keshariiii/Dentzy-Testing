@@ -204,3 +204,15 @@ describe('Admin Routes', () => {
     assert.ok(res.status >= 400);
   });
 });
+
+describe('SEO Guard', () => {
+  it('sets X-Robots-Tag on non-production Worker hosts', async () => {
+    const res = await envReq('https://dentzy-backend.dentzycore.workers.dev/api/health');
+    assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow, noarchive');
+  });
+
+  it('omits X-Robots-Tag on production dentzy.in host', async () => {
+    const res = await envReq('https://dentzy.in/api/health');
+    assert.equal(res.headers.get('x-robots-tag'), null);
+  });
+});

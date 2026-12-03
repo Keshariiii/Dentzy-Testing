@@ -61,6 +61,9 @@ app.use('*', async (c, next) => {
   if (!c.res.headers.has('Cache-Control')) {
     c.header('Cache-Control', 'no-store, no-cache, must-revalidate');
   }
+  if (!['dentzy.in', 'www.dentzy.in'].includes(new URL(c.req.url).hostname)) {
+    c.header('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  }
 });
 
 // ── CSRF Origin / Sec-Fetch-Site Guard for Mutating API Requests ─────────────
