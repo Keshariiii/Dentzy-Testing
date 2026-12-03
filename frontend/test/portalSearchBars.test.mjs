@@ -28,7 +28,7 @@ describe('Dentist Portal search bar placement (PC & Mobile)', () => {
     assert.doesNotMatch(cov, /DentzySearchBar/);
 
     const skel = readSrc('components/SkeletonBlocks.jsx');
-    assert.doesNotMatch(skel, /ud-header-search/);
+    assert.doesNotMatch(skel, /ud-header-search|m-header__center/);
   });
 
   it('keeps Lab Orders search, adds Payments search, gates order search on activeTab, and leaves Profile search-free', () => {

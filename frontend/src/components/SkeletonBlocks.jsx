@@ -410,9 +410,6 @@ export const DentistDashboardShellSkeleton = ({ isMobile }) => {
           <div className="m-header__left">
             <Skeleton width="70px" height="24px" borderRadius="4px" />
           </div>
-          <div className="m-header__center">
-            <Skeleton width="100%" height="32px" borderRadius="16px" />
-          </div>
           <div className="m-header__right">
             <Skeleton width="32px" height="32px" borderRadius="50%" />
           </div>
