@@ -499,17 +499,13 @@ export default function ProductionStaffView({ departmentName = 'Production', tit
         logoutId="production-logout-btn"
       />
 
-      {/* ── Notice Bar ────────────────────────────────────────────────────── */}
-      <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '12px 16px 0 16px' }}>
-        <StaffNoticeBar authFetch={authFetch} />
-      </div>
-
       {/* ── Main Content Area ─────────────────────────────────────────────── */}
       <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '16px' }}>
         
         {/* VIEW 1: Pending Tasks */}
         {activeView === 'pending-tasks' && (
           <div>
+            <StaffNoticeBar authFetch={authFetch} />
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <div>
                 <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#1a3028', margin: 0 }}>

@@ -215,15 +215,13 @@ export default function DeliveryStaffDashboard() {
         logoutId="delivery-logout-btn"
       />
 
-      {/* ── Notice Bar ────────────────────────────────────────────────────── */}
-      <StaffNoticeBar />
-
       {/* ── Main Content Area ─────────────────────────────────────────────── */}
       <main className="sd-main" style={{ maxWidth: '1200px', margin: '0 auto', width: '100%', padding: '16px' }}>
         {activeTab === 'profile' ? (
           <StaffSettingsView resetTick={profileResetTick} />
         ) : (
           <div>
+            <StaffNoticeBar />
             {/* ── Section Title & Filter Toggle ───────────────────────────────── */}
             <div className="sd-section-header" style={{ flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
               <div>

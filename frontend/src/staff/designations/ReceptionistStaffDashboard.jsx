@@ -516,9 +516,6 @@ export default function ReceptionistStaffDashboard() {
         logoutId="receptionist-logout-btn"
       />
 
-      {/* ── Notice Bar ────────────────────────────────────────────────────── */}
-      <StaffNoticeBar />
-
       {/* ── Main Content Area ─────────────────────────────────────────────── */}
       <main className="sd-main" style={{ maxWidth: '1200px', margin: '0 auto', width: '100%', padding: '16px' }}>
         {/* =================================================================== */}
@@ -534,6 +531,7 @@ export default function ReceptionistStaffDashboard() {
             {!selectedDentist ? (
               /* ── SUB-VIEW A: Dentists Grid ──────────────────────────────── */
               <div>
+                <StaffNoticeBar />
                 <div className="sd-section-header" style={{ flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
                   <div>
                     <h2 className="sd-section-title" style={{ margin: 0 }}>Registered Dentists</h2>

@@ -1,17 +1,22 @@
 'use client';
 import React, { useEffect, useState, useCallback } from 'react';
 import TwentyFirstNoticeBar from '../ui/twentyfirst-notice-bar';
+import { STAFF_TICKER_MESSAGES } from './NoticeEditorCard';
 import { useStaffAuth } from '../../staff/StaffAuthContext';
 import { triggerBirthdayConfettiOnce } from '../../utils/birthdayConfetti';
 
 const STAFF_API = '/api/staff';
 
-export default function StaffNoticeBar({ authFetch: propAuthFetch }) {
+export default function StaffNoticeBar({ authFetch: propAuthFetch, className = 'mb-4' }) {
   const staffAuth = useStaffAuth();
   const authFetch = propAuthFetch || staffAuth?.authFetch;
   const staff = staffAuth?.staff;
 
-  const [noticeData, setNoticeData] = useState({ enabled: true, isBirthday: false, messages: [] });
+  const [noticeData, setNoticeData] = useState({
+    enabled: true,
+    isBirthday: false,
+    messages: STAFF_TICKER_MESSAGES,
+  });
 
   const fetchNotice = useCallback(async () => {
     if (!authFetch) return;
@@ -21,7 +26,7 @@ export default function StaffNoticeBar({ authFetch: propAuthFetch }) {
         const d = await res.json();
         const messages = Array.isArray(d.messages) && d.messages.length > 0
           ? d.messages
-          : (d.message ? [d.message] : []);
+          : (d.message ? [d.message] : STAFF_TICKER_MESSAGES);
         const isBirthday = Boolean(d.isBirthday);
         setNoticeData({
           enabled: isBirthday ? true : d.enabled !== false,
@@ -33,7 +38,7 @@ export default function StaffNoticeBar({ authFetch: propAuthFetch }) {
         }
       }
     } catch {
-      // fallback
+      // fallback to STAFF_TICKER_MESSAGES already set
     }
   }, [authFetch, staff?.id, staff?.username]);
 
@@ -54,7 +59,8 @@ export default function StaffNoticeBar({ authFetch: propAuthFetch }) {
   return (
     <TwentyFirstNoticeBar
       messages={noticeData.messages}
-      label={noticeData.isBirthday ? '🎂 Birthday' : 'Notice'}
+      label={noticeData.isBirthday ? 'Birthday' : 'Notice'}
+      className={className}
     />
   );
 }
