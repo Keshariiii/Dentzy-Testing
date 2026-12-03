@@ -483,9 +483,6 @@ export const DentistDashboardShellSkeleton = ({ isMobile }) => {
         <div className="ud-header-logo">
           <Skeleton width="90px" height="26px" borderRadius="4px" />
         </div>
-        <div className="ud-header-search">
-          <Skeleton width="100%" height="36px" borderRadius="8px" />
-        </div>
         <div className="ud-header-user">
           <div className="ud-user-info">
             <Skeleton width="90px" height="14px" borderRadius="4px" />

@@ -485,14 +485,6 @@ const DentistDashboard = () => {
       <PortalNavbar
         onToggleSidebar={() => setSidebarOpen(v => !v)}
         sidebarOpen={sidebarOpen}
-        search={{
-          placeholder: 'Search patient, case ID...',
-          value: search,
-          onChange: e => setSearch(e.target.value),
-          onClear: () => setSearch(''),
-          onKeyDown: e => e.key === 'Enter' && fetchOrders(),
-          width: '240px',
-        }}
         user={dentistUser}
       />
 
@@ -539,6 +531,19 @@ const DentistDashboard = () => {
 const PaymentsTab = ({ payments, loading, title, onSelectPayment, stats, statsLoaded }) => {
   const currentMonthISO = new Date().toISOString().slice(0, 7);
   const [statementMonth, setStatementMonth] = React.useState(currentMonthISO);
+  const [paySearch, setPaySearch] = React.useState('');
+
+  const filteredPayments = React.useMemo(() => {
+    const q = paySearch.trim().toLowerCase();
+    if (!q) return payments;
+    return payments.filter((p) =>
+      p?.patientName?.toLowerCase().includes(q) ||
+      p?.caseId?.toLowerCase().includes(q) ||
+      p?.serviceType?.toLowerCase().includes(q) ||
+      p?.referenceNumber?.toLowerCase().includes(q) ||
+      p?.paymentMode?.toLowerCase().includes(q)
+    );
+  }, [payments, paySearch]);
 
   const totalUnpaid = stats?.payments?.totalUnpaid || 0;
   const unpaidCount = (stats?.payments?.pending || 0) + (stats?.payments?.overdue || 0);
@@ -578,7 +583,18 @@ const PaymentsTab = ({ payments, loading, title, onSelectPayment, stats, statsLo
 
   return (
     <div className="ud-content-inner">
-      <h2 className="ud-tab-title">{title}</h2>
+      <div className="ud-tab-header">
+        <h2 className="ud-tab-title">{title}</h2>
+        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+          <DentzySearchBar
+            placeholder="Search patient, case ID, ref #..."
+            value={paySearch}
+            onChange={(e) => setPaySearch(e.target.value)}
+            onClear={() => setPaySearch('')}
+            style={{ width: '260px' }}
+          />
+        </div>
+      </div>
 
       {/* Outstanding Bill & Credit Limit Card */}
       {!statsLoaded ? (
@@ -664,9 +680,15 @@ const PaymentsTab = ({ payments, loading, title, onSelectPayment, stats, statsLo
           message="No payment records found"
           subtext="Payment records will appear here once orders are created."
         />
+      ) : filteredPayments.length === 0 ? (
+        <EmptyState
+          variant="search"
+          message="No matching payment records"
+          subtext="Try adjusting your search query."
+        />
       ) : (
         <DentzyDataTable
-          data={payments}
+          data={filteredPayments}
           onRowClick={(p) => onSelectPayment?.(p)}
           columns={[
             { key: 'patientName', header: 'Patient Name', render: (p) => <strong>{p.patientName}</strong> },

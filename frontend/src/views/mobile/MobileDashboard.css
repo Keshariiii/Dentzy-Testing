@@ -19,45 +19,6 @@
     padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
 }
 
-/* ── Header Search Bar (PC-Grade Search Pill over DentzySearchBar) ───────── */
-.dz-search-bar.m-header-search-bar {
-    max-width: 250px;
-    height: 38px;
-    background: #ffffff;
-    border: 1.5px solid var(--dz-color-border);
-    border-radius: 50px;
-    padding: 0 12px;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
-    transition: border-color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
-}
-
-.dz-search-bar.m-header-search-bar:focus-within {
-    border-color: var(--color-primary, var(--dz-color-primary));
-    background: #ffffff;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
-}
-
-.dz-search-bar.m-header-search-bar .dz-search-icon {
-    color: var(--dz-color-primary);
-    transition: color 0.2s ease;
-}
-
-.dz-search-bar.m-header-search-bar:focus-within .dz-search-icon {
-    color: var(--color-primary-dark, var(--dz-color-primary-dark));
-}
-
-.dz-search-bar.m-header-search-bar .dz-search-input {
-    font-size: 0.8rem;
-    font-weight: 500;
-    color: var(--color-charcoal, var(--dz-color-charcoal));
-    padding: 0;
-}
-
-.dz-search-bar.m-header-search-bar .dz-search-input::placeholder {
-    color: var(--dz-color-text-light);
-    font-weight: 400;
-}
-
 /* ponytail: Legacy .m-tab-bar styles removed -- now handled by TwentyFirstBottomNav */
 
 

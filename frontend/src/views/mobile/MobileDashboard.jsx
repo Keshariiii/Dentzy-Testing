@@ -89,6 +89,7 @@ const MobileDashboard = () => {
   const [activeTab, setActiveTab] = useDashboardUrlState('tab', 'dashboard');
   const [profileResetTick, setProfileResetTick] = useState(0);
   const [search,      setSearch]      = useState('');
+  const [paySearch,   setPaySearch]   = useState('');
   const [stats,       setStats]       = useState(null);
   const [orders,      setOrders]      = useState([]);
   const [payments,    setPayments]    = useState([]);
@@ -491,7 +492,16 @@ const MobileDashboard = () => {
   );
 
   const renderPayments = () => {
-    const data = payments;
+    const q = paySearch.trim().toLowerCase();
+    const data = q
+      ? payments.filter((p) =>
+          p?.patientName?.toLowerCase().includes(q) ||
+          p?.caseId?.toLowerCase().includes(q) ||
+          p?.serviceType?.toLowerCase().includes(q) ||
+          p?.referenceNumber?.toLowerCase().includes(q) ||
+          p?.paymentMode?.toLowerCase().includes(q)
+        )
+      : payments;
 
     const totalUnpaid = stats?.payments?.totalUnpaid || 0;
     const unpaidCount = (stats?.payments?.pending || 0) + (stats?.payments?.overdue || 0);
@@ -522,7 +532,16 @@ const MobileDashboard = () => {
 
     return (
       <div className="m-tab-content">
-        <h2 className="m-tab-title">Payments</h2>
+        <div className="m-tab-header">
+          <h2 className="m-tab-title">Payments</h2>
+          <DentzySearchBar
+            placeholder="Search patient, case ID, ref #..."
+            value={paySearch}
+            onChange={(e) => setPaySearch(e.target.value)}
+            onClear={() => setPaySearch('')}
+            style={{ minHeight: '44px' }}
+          />
+        </div>
 
         {/* Mobile Outstanding Bill Card */}
         {!statsLoaded ? (
@@ -631,13 +650,19 @@ const MobileDashboard = () => {
             />
           </div>
         )}
-        {paymentsLoading && data.length === 0 ? (
+        {paymentsLoading && payments.length === 0 ? (
           <MobileCompactCardSkeleton count={5} />
-        ) : data.length === 0 ? (
+        ) : payments.length === 0 ? (
           <EmptyState
             variant="payments"
             message="No payment records found"
             subtext="Payment records will appear here once orders are created."
+          />
+        ) : data.length === 0 ? (
+          <EmptyState
+            variant="search"
+            message="No matching payment records"
+            subtext="Try adjusting your search query."
           />
         ) : (
           <div className="m-cards-list" style={{ gap: '9px' }}>
@@ -731,21 +756,7 @@ const MobileDashboard = () => {
           setActiveTab('profile');
           setProfileResetTick((t) => t + 1);
         }}
-      >
-        <DentzySearchBar
-          className="m-header-search-bar"
-          placeholder="Search patient or case ID..."
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          onClear={() => setSearch('')}
-          onKeyDown={e => {
-            if (e.key === 'Enter') {
-              setActiveTab('orders');
-              fetchOrders();
-            }
-          }}
-        />
-      </MobileHeader>
+      />
 
       <main className="m-dash-main">
         {renderContent()}

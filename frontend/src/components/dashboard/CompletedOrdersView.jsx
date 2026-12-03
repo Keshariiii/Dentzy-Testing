@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { Skeleton } from '../Skeleton';
 import { CompletedOrdersSkeleton } from '../SkeletonBlocks';
 import { Icons } from '../common/DashboardIcons';
@@ -8,7 +8,6 @@ import { DentzyDataTable } from '../common/DentzyChartTable';
 import EmptyState from '../common/EmptyState';
 import TwentyFirstIconButton from '../ui/twentyfirst-icon-button';
 import { formatDate } from '../../utils/format';
-import DentzySearchBar from '../common/DentzySearchBar';
 import './CompletedOrdersView.css';
 
 /**
@@ -28,26 +27,12 @@ export default function CompletedOrdersView({
   onBack,
   isMobile = false,
 }) {
-  const [search, setSearch] = useState('');
-
   // Filter completed cases
   const completedOrders = useMemo(() => {
     return orders.filter(
       (o) => o?.status === 'Completed' || o?.stage === 'completed'
     );
   }, [orders]);
-
-  // Apply search query
-  const filteredOrders = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return completedOrders;
-    return completedOrders.filter(
-      (o) =>
-        o?.patientName?.toLowerCase().includes(q) ||
-        o?.caseId?.toLowerCase().includes(q) ||
-        o?.serviceType?.toLowerCase().includes(q)
-    );
-  }, [completedOrders, search]);
 
   return (
     <div className="cov-container">
@@ -78,16 +63,6 @@ export default function CompletedOrdersView({
             <p className="cov-subtitle">Cases that have cleared quality check and been dispatched</p>
           </div>
         </div>
-
-        {/* Search input */}
-        <div style={{ flex: 1, maxWidth: '340px' }}>
-          <DentzySearchBar
-            placeholder="Search patient, case ID..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onClear={() => setSearch('')}
-          />
-        </div>
       </div>
 
       {/* Main content */}
@@ -99,18 +74,12 @@ export default function CompletedOrdersView({
           message="No completed orders yet"
           subtext="Orders will appear here once quality check is passed and cases are dispatched."
         />
-      ) : filteredOrders.length === 0 ? (
-        <EmptyState
-          variant="search"
-          message="No matching completed cases"
-          subtext="Try adjusting your search criteria to find the case."
-        />
       ) : (
         <>
           {/* Desktop Table View */}
           <div className="cov-table-card">
             <DentzyDataTable
-              data={filteredOrders}
+              data={completedOrders}
               onRowClick={(o) => onSelectOrder?.(o)}
               columns={[
                 { key: 'caseId', header: 'Case ID', render: (o) => <DentzyCaseChip caseId={o.caseId} /> },
@@ -134,7 +103,7 @@ export default function CompletedOrdersView({
 
           {/* Mobile Cards View */}
           <div className="cov-mobile-list">
-            {filteredOrders.map((o) => (
+            {completedOrders.map((o) => (
               <div
                 key={o._id}
                 className="cov-card"
