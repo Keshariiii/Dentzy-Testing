@@ -42,3 +42,21 @@ describe('Admin PC search bar placement', () => {
     assert.match(src, /adminView === 'dentists' \?[\s\S]*?<DentzySearchBar/);
   });
 });
+
+describe('Admin Mobile search bar placement', () => {
+  it('renders DentzySearchBar in mobile admin dentists, orders (drill & overview), and payments without header search', () => {
+    const src = readSrc('views/mobile/MobileAdminDashboard.jsx');
+    const headerMatch = src.match(/<MobileHeader[\s\S]*?\n\s*\/>/);
+    assert.ok(headerMatch, 'MobileHeader should exist');
+    assert.doesNotMatch(headerMatch[0], /DentzySearchBar/);
+
+    const usersSection = src.slice(src.indexOf("dentistSubView === 'users'"), src.indexOf("dentistSubView === 'orders'"));
+    const ordersSection = src.slice(src.indexOf("dentistSubView === 'orders'"), src.indexOf("dentistSubView === 'payments'"));
+    const paymentsSection = src.slice(src.indexOf("dentistSubView === 'payments'"), src.indexOf("adminView === 'staff' && !staffSubView"));
+
+    assert.match(usersSection, /<DentzySearchBar/);
+    assert.doesNotMatch(usersSection, /ma-search-input/);
+    assert.equal((ordersSection.match(/<DentzySearchBar/g) || []).length, 2);
+    assert.match(paymentsSection, /<DentzySearchBar/);
+  });
+});

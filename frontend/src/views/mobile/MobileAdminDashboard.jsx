@@ -35,6 +35,7 @@ import NoticeEditorCard, { STAFF_TICKER_MESSAGES } from '../../components/common
 import SubViewHeader from '../../components/common/SubViewHeader';
 import MonthFilterBar from '../../components/common/MonthFilterBar';
 import { BatchFloatingBar, BatchPaymentModal, PaymentModeToggle, validateBatchPaymentForm } from '../../components/common/BatchSettlementFlow';
+import DentzySearchBar from '../../components/common/DentzySearchBar';
 
 const SETTINGS_SUBVIEW_TITLES = {
   notice: 'Dentist Portal Notice Bar',
@@ -398,9 +399,6 @@ const MobileAdminDashboard = () => {
     setLoadingPayments(true);
     try {
       const params = new URLSearchParams({ limit: '200' });
-      if (payFilterStatus !== 'all') params.set('status', payFilterStatus);
-      if (payFilterMode !== 'all') params.set('mode', payFilterMode);
-      if (paySearch) params.set('search', paySearch);
       const res = await authFetchRef.current(`${ADMIN_API}/payments?${params}`);
       if (res.ok) {
         const d = await res.json();
@@ -409,7 +407,7 @@ const MobileAdminDashboard = () => {
     } catch {} finally {
       setLoadingPayments(false);
     }
-  }, [ADMIN_API, payFilterStatus, payFilterMode, paySearch]);
+  }, [ADMIN_API]);
 
   // Initial load
   useEffect(() => {
@@ -435,13 +433,6 @@ const MobileAdminDashboard = () => {
     fetchUsers();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, sortOrder]);
-
-  // Re-fetch payments when payment filters change
-  useEffect(() => {
-    if (!admin?.username || (adminView !== 'dentists' || dentistSubView !== 'payments')) return;
-    fetchPayments();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [payFilterStatus, payFilterMode]);
 
   // Stable refs for SSE
   const fetchUsersRef = useRef(fetchUsers);
@@ -763,28 +754,42 @@ const MobileAdminDashboard = () => {
   const filteredOrders = (allOrders || []).filter(o => {
     if (drillDentistOrders && (o.owner?._id || o.ownerId) !== drillDentistOrders._id) return false;
     if (orderFilter !== 'all' && o.status !== orderFilter) return false;
-    if (orderSearch) {
-      const q = orderSearch.toLowerCase();
-      const patient = (o.patientName || '').toLowerCase();
-      const caseId = (o.caseId || '').toLowerCase();
-      const dentist = (o.owner?.name || o.dentistName || '').toLowerCase();
-      return patient.includes(q) || caseId.includes(q) || dentist.includes(q);
+    const q = orderSearch.trim().toLowerCase();
+    if (q) {
+      return (
+        (o.patientName || '').toLowerCase().includes(q) ||
+        (o.caseId || '').toLowerCase().includes(q) ||
+        (o.serviceType || '').toLowerCase().includes(q) ||
+        (o.owner?.name || o.dentistName || '').toLowerCase().includes(q)
+      );
     }
     return true;
   });
 
   // ponytail: group orders by dentist client-side, no new endpoint
   const dentistOrderGroups = React.useMemo(() => {
+    const q = orderSearch.trim().toLowerCase();
     const map = {};
     (allOrders || []).forEach(o => {
       const id = o.owner?._id || o.ownerId || 'unknown';
       if (!map[id]) map[id] = { _id: id, name: o.owner?.name || o.dentistName || 'Unknown', clinicName: o.owner?.clinicName || '', orders: [] };
       map[id].orders.push(o);
     });
-    return Object.values(map).sort((a, b) => b.orders.length - a.orders.length);
-  }, [allOrders]);
+    return Object.values(map)
+      .filter(g => !q ||
+        g.name.toLowerCase().includes(q) ||
+        g.clinicName.toLowerCase().includes(q) ||
+        g.orders.some(o =>
+          (o.patientName || '').toLowerCase().includes(q) ||
+          (o.caseId || '').toLowerCase().includes(q) ||
+          (o.serviceType || '').toLowerCase().includes(q)
+        )
+      )
+      .sort((a, b) => b.orders.length - a.orders.length);
+  }, [allOrders, orderSearch]);
 
   const dentistPaymentGroups = React.useMemo(() => {
+    const q = paySearch.trim().toLowerCase();
     const map = {};
     (paymentData.payments || []).forEach(p => {
       const id = p.ownerId || p.owner?._id || 'unknown';
@@ -794,11 +799,22 @@ const MobileAdminDashboard = () => {
       if (p.paymentStatus === 'Paid') map[id].totalCollected += (p.amount || 0);
       else map[id].totalPending += (p.amount || 0);
     });
-    return Object.values(map).sort((a, b) => b.totalBilled - a.totalBilled);
-  }, [paymentData.payments]);
+    return Object.values(map)
+      .filter(g => !q ||
+        g.name.toLowerCase().includes(q) ||
+        g.clinicName.toLowerCase().includes(q) ||
+        g.payments.some(p =>
+          (p.patientName || '').toLowerCase().includes(q) ||
+          (p.caseId || '').toLowerCase().includes(q) ||
+          (p.referenceNumber || '').toLowerCase().includes(q)
+        )
+      )
+      .sort((a, b) => b.totalBilled - a.totalBilled);
+  }, [paymentData.payments, paySearch]);
 
   const filteredPaymentsForDrill = React.useMemo(() => {
     if (!drillDentistPayments) return [];
+    const q = paySearch.trim().toLowerCase();
     return (paymentData.payments || []).filter(p => {
       const id = p.ownerId || p.owner?._id;
       if (id !== drillDentistPayments._id) return false;
@@ -809,9 +825,16 @@ const MobileAdminDashboard = () => {
         const pMonth = pDate.slice(0, 7);
         if (pMonth && pMonth !== payFilterMonth) return false;
       }
+      if (q && !(
+        (p.patientName || '').toLowerCase().includes(q) ||
+        (p.caseId || '').toLowerCase().includes(q) ||
+        (p.serviceType || '').toLowerCase().includes(q) ||
+        (p.referenceNumber || '').toLowerCase().includes(q) ||
+        (p.paymentMode || '').toLowerCase().includes(q)
+      )) return false;
       return true;
     });
-  }, [paymentData.payments, drillDentistPayments, payFilterStatus, payFilterMode, payFilterMonth]);
+  }, [paymentData.payments, drillDentistPayments, payFilterStatus, payFilterMode, payFilterMonth, paySearch]);
 
   /* ============================================================
      RENDER
@@ -967,17 +990,14 @@ const MobileAdminDashboard = () => {
           />
 
           {/* Search Bar */}
-          <div className="ma-search-wrap">
-            <div className="ma-search-bar">
-              {Ico.search(14)}
-              <input type="text" className="ma-search-input" placeholder="Search dentists..."
-                value={search} onChange={e => setSearch(e.target.value)} />
-              {search && (
-                <button className="ma-search-clear" onClick={() => setSearch('')}>
-                  {Ico.x(12)}
-                </button>
-              )}
-            </div>
+          <div style={{ padding: '0 16px 8px' }}>
+            <DentzySearchBar
+              placeholder="Search dentists..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onClear={() => setSearch('')}
+              style={{ minHeight: '44px' }}
+            />
           </div>
 
           {/* ── 21st.dev: Segmented Filter Tabs ────────────────────── */}
@@ -1009,8 +1029,8 @@ const MobileAdminDashboard = () => {
             ) : filteredUsers.length === 0 ? (
               <EmptyState
                 variant="dentists"
-                message={`No ${activeTab === 'all' ? '' : activeTab + ' '}dentists found`}
-                subtext="New dentists will appear here once they register and await approval."
+                message={search.trim() ? 'No matching dentists found' : `No ${activeTab === 'all' ? '' : activeTab + ' '}dentists found`}
+                subtext={search.trim() ? 'Try clearing or adjusting your search.' : 'New dentists will appear here once they register and await approval.'}
               />
             ) : (
               <div className="ma-user-list">
@@ -1100,6 +1120,16 @@ const MobileAdminDashboard = () => {
                 style={{ padding: '12px 16px 0', marginBottom: '12px' }}
               />
 
+              <div style={{ padding: '0 16px 12px' }}>
+                <DentzySearchBar
+                  placeholder={drillDentistOrders ? 'Search patient or case ID...' : 'Search dentist, clinic, case ID...'}
+                  value={orderSearch}
+                  onChange={(e) => setOrderSearch(e.target.value)}
+                  onClear={() => setOrderSearch('')}
+                  style={{ minHeight: '44px' }}
+                />
+              </div>
+
               {/* Filter Status Chips */}
               <div className="ma-tabs-wrap" style={{ padding: '0 16px', marginBottom: '12px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -1122,8 +1152,8 @@ const MobileAdminDashboard = () => {
                 {filteredOrders.length === 0 ? (
                   <EmptyState
                     variant="orders"
-                    message="No orders found for this dentist"
-                    subtext="Orders will appear here once the dentist submits a lab case."
+                    message={orderSearch.trim() ? 'No matching orders found' : 'No orders found for this dentist'}
+                    subtext={orderSearch.trim() ? 'Try clearing or adjusting your search.' : 'Orders will appear here once the dentist submits a lab case.'}
                   />
                 ) : (
                   <div className="ma-order-list">
@@ -1172,10 +1202,19 @@ const MobileAdminDashboard = () => {
               <SubViewHeader
                 title="Lab Orders"
                 count={dentistOrderGroups.length}
-                onBack={() => setDentistSubView(null)}
+                onBack={() => { setDentistSubView(null); setOrderSearch(''); }}
                 backLabel="Back to Dentist Management"
                 style={{ padding: '12px 16px 0', marginBottom: '12px' }}
               />
+              <div style={{ padding: '0 16px 12px' }}>
+                <DentzySearchBar
+                  placeholder={drillDentistOrders ? 'Search patient or case ID...' : 'Search dentist, clinic, case ID...'}
+                  value={orderSearch}
+                  onChange={(e) => setOrderSearch(e.target.value)}
+                  onClear={() => setOrderSearch('')}
+                  style={{ minHeight: '44px' }}
+                />
+              </div>
               <main className="ma-main">
                 {loadingOrders ? (
                   <div className="ma-loading">
@@ -1184,8 +1223,8 @@ const MobileAdminDashboard = () => {
                 ) : dentistOrderGroups.length === 0 ? (
                   <EmptyState
                     variant="orders"
-                    message="No lab orders found"
-                    subtext="Lab orders from registered dentists will appear here."
+                    message={orderSearch.trim() ? 'No matching lab orders found' : 'No lab orders found'}
+                    subtext={orderSearch.trim() ? 'Try clearing or adjusting your search.' : 'Lab orders from registered dentists will appear here.'}
                   />
                 ) : (
                   <div className="ma-user-list">
@@ -1194,7 +1233,22 @@ const MobileAdminDashboard = () => {
                       const pending = d.orders.filter(o => o.status === 'Pending').length;
                       const completed = d.orders.filter(o => o.status === 'Completed').length;
                       return (
-                        <div key={d._id} className="ma-card" onClick={() => setDrillDentistOrders(d)} style={{ cursor: 'pointer' }}>
+                        <div
+                          key={d._id}
+                          className="ma-card"
+                          onClick={() => {
+                            const q = orderSearch.trim().toLowerCase();
+                            if (q && !d.orders.some(o =>
+                              (o.patientName || '').toLowerCase().includes(q) ||
+                              (o.caseId || '').toLowerCase().includes(q) ||
+                              (o.serviceType || '').toLowerCase().includes(q)
+                            )) {
+                              setOrderSearch('');
+                            }
+                            setDrillDentistOrders(d);
+                          }}
+                          style={{ cursor: 'pointer' }}
+                        >
                           <div className="ma-card-top">
                             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                               <div className="dz-avatar dz-avatar--sm">{(d.name || 'U').charAt(0).toUpperCase()}</div>
@@ -1237,6 +1291,7 @@ const MobileAdminDashboard = () => {
                 setPaySearch('');
               } else {
                 setDentistSubView(null);
+                setPaySearch('');
               }
             }}
             backLabel={drillDentistPayments ? 'Back to All Payments' : 'Back to Dentist Management'}
@@ -1252,6 +1307,7 @@ const MobileAdminDashboard = () => {
                     const found = users.find(u => (u._id || u.id) === val) || dentistPaymentGroups.find(d => (d._id || d.id) === val);
                     if (found) setDrillDentistPayments(found);
                   }
+                  setPaySearch('');
                   setSelectedPaymentIds([]);
                 }}
                 style={{
@@ -1276,6 +1332,15 @@ const MobileAdminDashboard = () => {
             }
             style={{ padding: '12px 16px 0', marginBottom: '12px' }}
           />
+          <div style={{ padding: '0 16px 12px' }}>
+            <DentzySearchBar
+              placeholder={drillDentistPayments ? 'Search patient, case ID, ref #...' : 'Search dentist, clinic, case ID...'}
+              value={paySearch}
+              onChange={(e) => setPaySearch(e.target.value)}
+              onClear={() => setPaySearch('')}
+              style={{ minHeight: '44px' }}
+            />
+          </div>
           {drillDentistPayments ? (
             /* ── Drill-down: single dentist's payments ── */
             <>
@@ -1429,8 +1494,8 @@ const MobileAdminDashboard = () => {
                 {filteredPaymentsForDrill.length === 0 ? (
                   <EmptyState
                     variant="payments"
-                    message="No payment records found"
-                    subtext="Payment records for this dentist will appear here."
+                    message={paySearch.trim() ? 'No matching payments found' : 'No payment records found'}
+                    subtext={paySearch.trim() ? 'Try clearing or adjusting your search.' : 'Payment records for this dentist will appear here.'}
                   />
                 ) : (
                   <div className="ma-pay-list">
@@ -1584,15 +1649,32 @@ const MobileAdminDashboard = () => {
                 ) : dentistPaymentGroups.length === 0 ? (
                   <EmptyState
                     variant="payments"
-                    message="No payment records found"
-                    subtext="Payment and billing records will appear here as orders are processed."
+                    message={paySearch.trim() ? 'No matching payments found' : 'No payment records found'}
+                    subtext={paySearch.trim() ? 'Try clearing or adjusting your search.' : 'Payment and billing records will appear here as orders are processed.'}
                   />
                 ) : (
                   <div className="ma-user-list">
                     {dentistPaymentGroups.map(d => {
                       const unpaid = d.payments.filter(p => p.paymentStatus !== 'Paid').length;
                       return (
-                        <div key={d._id} className="ma-card" onClick={() => setDrillDentistPayments(d)} style={{ cursor: 'pointer' }}>
+                        <div
+                          key={d._id}
+                          className="ma-card"
+                          onClick={() => {
+                            const q = paySearch.trim().toLowerCase();
+                            if (q && !d.payments.some(p =>
+                              (p.patientName || '').toLowerCase().includes(q) ||
+                              (p.caseId || '').toLowerCase().includes(q) ||
+                              (p.serviceType || '').toLowerCase().includes(q) ||
+                              (p.referenceNumber || '').toLowerCase().includes(q) ||
+                              (p.paymentMode || '').toLowerCase().includes(q)
+                            )) {
+                              setPaySearch('');
+                            }
+                            setDrillDentistPayments(d);
+                          }}
+                          style={{ cursor: 'pointer' }}
+                        >
                           <div className="ma-card-top">
                             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                               <div className="dz-avatar dz-avatar--sm">{(d.name || 'U').charAt(0).toUpperCase()}</div>
