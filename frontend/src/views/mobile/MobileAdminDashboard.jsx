@@ -168,7 +168,7 @@ const MobileAdminDashboard = () => {
     'Submit STL files for faster digital impression processing',
     'Invoices are generated upon case dispatch — check the Payments tab',
     'All cases backed by the Dentzy 5-10 Years Quality Guarantee',
-    'Lab support: Mon-Sat, 9 AM to 6 PM IST',
+    'Lab support: Mon-Sat, 9 AM to 7 PM IST',
   ]);
   const [noticeNewMsg, setNoticeNewMsg] = useState('');
   const [noticeSaving, setNoticeSaving] = useState(false);

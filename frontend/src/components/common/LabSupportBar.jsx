@@ -69,7 +69,7 @@ export default function LabSupportBar({
       >
         <span style={{ color: '#a3bfb1', display: 'inline-flex' }}>{Icons.phone(isMobile ? 14 : 15)}</span>
         <span>
-          <strong style={{ color: '#ffffff' }}>Lab Support</strong> &mdash; Mon to Sat, 9 AM &ndash; 6 PM IST
+          <strong style={{ color: '#ffffff' }}>Lab Support</strong> &mdash; Mon to Sat, 9 AM &ndash; 7 PM IST
         </span>
       </div>
 

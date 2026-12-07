@@ -116,7 +116,7 @@ export const WHY_CHOOSE_DATA = [
   { key: 'quality', title: 'Quality Guarantee', desc: '5-10 years warranty on all restorations' },
   { key: 'turnaround', title: 'Fast Turnaround', desc: '5-7 days standard, 2-3 days rush' },
   { key: 'digital', title: 'Digital Workflow', desc: 'STL uploads for digital impressions' },
-  { key: 'support', title: 'Dedicated Support', desc: 'Mon-Sat, 9 AM - 6 PM IST' },
+  { key: 'support', title: 'Dedicated Support', desc: 'Mon-Sat, 9 AM - 7 PM IST' },
 ];
 
 export const ABOUT_DATA = {
@@ -151,7 +151,7 @@ export const CONTACT_INFO = {
   labName: 'Namrata Dental Solutions',
   shortAddress: 'Vasai-Virar, Maharashtra',
   fullAddress: 'Dindayal Nagar, Vasai West - 401202, Maharashtra, India',
-  hours: 'Mon-Sat, 9 AM - 6 PM IST',
+  hours: 'Mon-Sat, 9 AM - 7 PM IST',
   footerHours: 'Mon – Sat | 9:00 AM – 7:00 PM',
   footerHoursNote: '(Order related query)',
 };

@@ -21,7 +21,7 @@ const WHY_ITEMS = [
   },
   {
     title: 'Dedicated Support',
-    desc: 'Mon-Sat, 9 AM - 6 PM IST',
+    desc: 'Mon-Sat, 9 AM - 7 PM IST',
     Icon: Headphones,
   },
 ];
