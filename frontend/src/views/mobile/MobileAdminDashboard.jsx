@@ -1719,8 +1719,8 @@ const MobileAdminDashboard = () => {
           ───────────────────────────────────────────────────────────── */}
       {adminView === 'staff' && !staffSubView && (
         /* Staff Landing Page with 4 sub-section cards */
-        <div style={{ padding: '16px' }}>
-          <h2 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--dz-color-charcoal)', margin: '0 0 16px' }}>Staff Management</h2>
+        <main className="ma-main" style={{ paddingTop: '4px' }}>
+          <h2 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--dz-color-charcoal)', margin: '0 0 12px' }}>Staff Management</h2>
           <div style={{ display: 'grid', gap: '12px' }}>
             {[
               { key: 'members', label: 'Members', desc: 'Manage staff directory and roles', iconFn: () => Ico.usersS ? Ico.usersS(22) : Ico.user(22) },
@@ -1740,7 +1740,7 @@ const MobileAdminDashboard = () => {
               />
             ))}
           </div>
-        </div>
+        </main>
       )}
 
       {adminView === 'staff' && staffSubView && (
@@ -1749,10 +1749,10 @@ const MobileAdminDashboard = () => {
             title={STAFF_SUBVIEW_TITLES[staffSubView] || 'Staff Management'}
             onBack={() => setStaffSubView(null)}
             backLabel="Back to Staff Management"
-            style={{ padding: '12px 16px 0', marginBottom: '4px' }}
+            style={{ padding: '0 16px', marginBottom: '8px' }}
           />
 
-          <div style={{ padding: '16px', paddingBottom: '90px' }}>
+          <main className="ma-main">
             <StaffManagementView
               authFetch={authFetch}
               ADMIN_API={ADMIN_API}
@@ -1769,7 +1769,7 @@ const MobileAdminDashboard = () => {
               onSubViewChange={setStaffSubView}
               hideSubNav={true}
             />
-          </div>
+          </main>
         </>
       )}
 

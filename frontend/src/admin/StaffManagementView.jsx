@@ -432,7 +432,7 @@ const StaffManagementView = ({
       {/* ── MEMBERS ────────────────────────────────────── */}
       {subView === 'members' && (
         <div>
-          <div style={{ marginBottom: '12px', maxWidth: '340px' }}>
+          <div style={{ marginBottom: hideSubNav ? '8px' : '12px', maxWidth: hideSubNav ? '100%' : '340px' }}>
             <DentzySearchBar
               placeholder="Search staff by name, username, role, ID..."
               value={staffSearch}
@@ -604,15 +604,15 @@ const StaffManagementView = ({
       {/* ── ATTENDANCE ──────────────────────────────────── */}
       {subView === 'attendance' && (
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
-            <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#1a3028' }}>Staff Attendance</h3>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: hideSubNav ? '10px' : '16px', flexWrap: 'wrap', gap: '10px' }}>
+            {!hideSubNav && <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#1a3028' }}>Staff Attendance</h3>}
             {!selectedStaffForHistory && (
               <DentzySearchBar
                 placeholder="Search staff..."
                 value={attendanceSearch}
                 onChange={(e) => setAttendanceSearch(e.target.value)}
                 onClear={() => setAttendanceSearch('')}
-                style={{ maxWidth: '300px' }}
+                style={{ maxWidth: hideSubNav ? '100%' : '300px' }}
               />
             )}
           </div>
@@ -703,15 +703,15 @@ const StaffManagementView = ({
       {/* ── INVENTORY ──────────────────────────────────── */}
       {subView === 'inventory' && (
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: hideSubNav ? '10px' : '16px', flexWrap: 'wrap', gap: '10px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', flex: 1 }}>
-              <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#1a3028' }}>Inventory</h3>
+              {!hideSubNav && <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#1a3028' }}>Inventory</h3>}
               <DentzySearchBar
                 placeholder="Search inventory items..."
                 value={inventorySearch}
                 onChange={(e) => setInventorySearch(e.target.value)}
                 onClear={() => setInventorySearch('')}
-                style={{ maxWidth: '280px' }}
+                style={{ maxWidth: hideSubNav ? '100%' : '280px' }}
               />
             </div>
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
@@ -791,8 +791,8 @@ const StaffManagementView = ({
       {/* ── METRICS / LEADERBOARD ──────────────────────── */}
       {subView === 'metrics' && (
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
-            <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#1a3028' }}>Staff Leaderboard</h3>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: hideSubNav ? '10px' : '16px', flexWrap: 'wrap', gap: '10px' }}>
+            {!hideSubNav && <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#1a3028' }}>Staff Leaderboard</h3>}
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
               <DentzySearchBar
                 placeholder="Search staff..."

@@ -801,7 +801,8 @@
 
   .ad-content-inner { padding: 20px 16px; }
 
-  .ad-controls { flex-direction: column; align-items: flex-start; }
+  .ad-controls { flex-direction: column; align-items: flex-start; gap: 8px; margin-bottom: 10px; }
+  .ad-divider { margin-bottom: 10px; }
   .ad-search-input { width: 100%; }
 
   .ad-dash-top { flex-direction: column; gap: 10px; }
