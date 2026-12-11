@@ -6,8 +6,8 @@
  * Impeccable: no emojis, no card borders (shadows only), premium micro-animations.
  */
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { TwentyFirstSegmentedTabs } from '../components/ui/twentyfirst-segmented-tabs';
 import TwentyFirstIconButton from '../components/ui/twentyfirst-icon-button';
+import { formatOrderDateTime } from '../utils/format';
 import { CANONICAL_STAFF_DESIGNATIONS } from '../utils/roles';
 import { safeShowPicker } from '../utils/appleCompat';
 import { AttendanceRowsSkeleton, StaffRowSkeleton } from '../components/SkeletonBlocks';
@@ -45,8 +45,8 @@ const StaffManagementView = ({
   const [internalSubView, setInternalSubView] = useState('members');
   const subView = activeSubView !== undefined ? activeSubView : internalSubView;
   const setSubView = onSubViewChange || setInternalSubView;
-  const [activeDesignation, setActiveDesignation] = useState(null);
-  const [staffStatusFilter, setStaffStatusFilter] = useState('active'); // 'active' | 'inactive'
+  const [staffStatusFilter, setStaffStatusFilter] = useState('all'); // 'all' | 'active' | 'inactive'
+  const [staffSortOrder, setStaffSortOrder] = useState('desc');
   const [attendanceSearch, setAttendanceSearch] = useState('');
   const [inventorySearch, setInventorySearch] = useState('');
   const [metricsSearch, setMetricsSearch] = useState('');
@@ -350,32 +350,18 @@ const StaffManagementView = ({
     [staffList]
   );
 
-  const statusFilteredStaff = useMemo(
-    () => (staffList || []).filter(s =>
-      staffStatusFilter === 'active' ? s.status === 'active' : s.status !== 'active'
-    ),
-    [staffList, staffStatusFilter]
-  );
-
-  // ── Designation Groups (strictly Active Staff when in Active Staff tab) ─
-  const designationGroups = useMemo(() => {
-    const groups = {};
-    statusFilteredStaff
-      .filter(s => matchesStaffQuery(s, staffSearch))
-      .forEach(s => {
-        const d = s.designation || 'Unassigned';
-        if (!groups[d]) groups[d] = [];
-        groups[d].push(s);
-      });
-    return groups;
-  }, [statusFilteredStaff, staffSearch]);
-
-  const filteredArchivedStaff = useMemo(
-    () => (staffStatusFilter === 'inactive'
-      ? statusFilteredStaff.filter(s => matchesStaffQuery(s, staffSearch))
-      : []),
-    [statusFilteredStaff, staffStatusFilter, staffSearch]
-  );
+  const filteredStaff = useMemo(() => {
+    const list = (staffList || []).filter((s) => {
+      if (staffStatusFilter === 'active' && s.status !== 'active') return false;
+      if (staffStatusFilter === 'inactive' && s.status === 'active') return false;
+      return matchesStaffQuery(s, staffSearch);
+    });
+    return [...list].sort((a, b) => {
+      const ta = new Date(a.createdAt || 0).getTime();
+      const tb = new Date(b.createdAt || 0).getTime();
+      return staffSortOrder === 'asc' ? ta - tb : tb - ta;
+    });
+  }, [staffList, staffStatusFilter, staffSearch, staffSortOrder]);
 
   const activeAttendanceStaff = useMemo(
     () => (staffList || []).filter(s => s.status === 'active'),
@@ -419,40 +405,75 @@ const StaffManagementView = ({
     <div>
       {/* Sub-Nav -- hidden when parent controls navigation (e.g. mobile landing cards) */}
       {!hideSubNav && (
-        <div style={{ marginBottom: '16px', display: 'flex', alignItems: 'center' }}>
-          <TwentyFirstSegmentedTabs
-            tabs={SUB_VIEWS}
-            activeKey={subView}
-            onTabChange={setSubView}
-            layoutId="staff-subview-pill"
-          />
+        <div style={{ display: 'flex', gap: '8px', padding: '12px 0', marginBottom: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
+          {SUB_VIEWS.map((sub) => (
+            <button
+              key={sub.key}
+              type="button"
+              onClick={() => setSubView(sub.key)}
+              style={{
+                padding: '8px 16px',
+                borderRadius: '8px',
+                border: 'none',
+                cursor: 'pointer',
+                background: subView === sub.key ? '#1e5038' : '#f0f7f3',
+                color: subView === sub.key ? '#fff' : '#4a7060',
+                fontWeight: 600,
+                fontSize: '0.82rem',
+                transition: 'all 0.2s ease',
+              }}
+            >
+              {sub.label}
+            </button>
+          ))}
         </div>
       )}
 
       {/* ── MEMBERS ────────────────────────────────────── */}
       {subView === 'members' && (
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '10px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, minWidth: '220px' }}>
-              <DentzySearchBar
-                placeholder="Search staff..."
-                value={staffSearch}
-                onChange={e => setStaffSearch(e.target.value)}
-                onClear={() => setStaffSearch('')}
-                style={{ maxWidth: '320px' }}
-              />
+          <div style={{ marginBottom: '12px', maxWidth: '340px' }}>
+            <DentzySearchBar
+              placeholder="Search staff by name, username, role, ID..."
+              value={staffSearch}
+              onChange={(e) => setStaffSearch(e.target.value)}
+              onClear={() => setStaffSearch('')}
+            />
+          </div>
+
+          <div className="ad-controls">
+            <div className="ad-tabs">
+              {[
+                { key: 'all', label: 'All' },
+                { key: 'active', label: 'Active', count: activeStaffCount },
+                { key: 'inactive', label: 'Archived', count: archivedStaffCount },
+              ].map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  className={`ad-tab ${staffStatusFilter === tab.key ? 'ad-tab-active' : ''}`}
+                  onClick={() => setStaffStatusFilter(tab.key)}
+                >
+                  {tab.label}
+                  {tab.count !== undefined && (
+                    <span className="ad-tab-count">{tab.count}</span>
+                  )}
+                </button>
+              ))}
             </div>
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-              {activeDesignation && (
-                <TwentyFirstIconButton
-                  icon={Ico.arrowLeft ? Ico.arrowLeft(16) : null}
-                  title="All Designations"
-                  ariaLabel="All Designations"
-                  onClick={() => setActiveDesignation(null)}
-                  variant="secondary"
-                  size="md"
-                />
-              )}
+
+            <div className="ad-controls-right">
+              <div className="ad-sort">
+                <span>Sort:</span>
+                <select
+                  value={staffSortOrder}
+                  onChange={(e) => setStaffSortOrder(e.target.value)}
+                  className="ad-sort-select"
+                >
+                  <option value="desc">Newest First</option>
+                  <option value="asc">Oldest First</option>
+                </select>
+              </div>
               <TwentyFirstIconButton
                 icon={Ico.userPlus ? Ico.userPlus(18) : (Ico.plus ? Ico.plus(18) : null)}
                 title="Add Staff"
@@ -464,171 +485,119 @@ const StaffManagementView = ({
             </div>
           </div>
 
-          {/* Active vs. Archived Staff Filter Pills */}
-          <div style={{ marginBottom: '16px', display: 'flex', alignItems: 'center' }}>
-            <TwentyFirstSegmentedTabs
-              tabs={[
-                { key: 'active', label: 'Active Staff', count: activeStaffCount },
-                { key: 'inactive', label: 'Archived Staff', count: archivedStaffCount },
-              ]}
-              activeKey={staffStatusFilter}
-              onTabChange={(key) => {
-                setStaffStatusFilter(key);
-                setActiveDesignation(null);
-              }}
-              layoutId="staff-status-filter-pill"
-            />
-          </div>
+          <div className="ad-divider" />
 
-          {loadingStaff ? (
-            <StaffRowSkeleton count={5} />
-          ) : staffStatusFilter === 'inactive' ? (
-            /* ── Archived / Inactive Staff List ── */
-            filteredArchivedStaff.length === 0 ? (
-              staffSearch.trim() && archivedStaffCount > 0 ? (
-                <EmptyState
-                  compact
-                  variant="search"
-                  message="No matching archived staff."
-                  subtext="Try adjusting your search query."
-                />
-              ) : (
-                <EmptyState compact variant="generic" message="No archived staff accounts found." />
-              )
+          <div className="ad-content">
+            {loadingStaff ? (
+              <StaffRowSkeleton count={5} />
+            ) : filteredStaff.length === 0 ? (
+              <EmptyState
+                compact
+                variant={staffSearch.trim() ? 'search' : 'generic'}
+                message={
+                  staffSearch.trim()
+                    ? 'No matching staff members.'
+                    : staffStatusFilter === 'inactive'
+                      ? 'No archived staff accounts found.'
+                      : 'No staff members found.'
+                }
+                subtext={
+                  staffSearch.trim()
+                    ? 'Try adjusting your search query.'
+                    : staffStatusFilter === 'inactive'
+                      ? undefined
+                      : 'Click "+ Add Staff" to create accounts.'
+                }
+              />
             ) : (
-              <div style={{ display: 'grid', gap: '12px' }}>
-                {filteredArchivedStaff.map(s => (
-                  <DentzyRowCard
-                    key={s.id}
-                    avatarText={s.displayName || 'S'}
-                    avatarMuted={true}
-                    title={s.displayName}
-                    badge={
-                      <>
-                        {s.employeeId && <DentzyCaseChip caseId={`#${s.employeeId}`} />}
-                        {s.designation && <DentzyStatusPill type="orders" label={s.designation} />}
-                      </>
-                    }
-                    subtitle={`@${s.username}${s.email ? ` | ${s.email}` : ''}`}
-                    rightPills={<DentzyStatusPill type="account" status="archived" label="Archived" />}
-                    actions={
-                      <>
-                        <TwentyFirstIconButton
-                          icon={Ico.history(14)}
-                          title="View Attendance History"
-                          ariaLabel={`Attendance history for ${s.displayName}`}
-                          onClick={() => { setSelectedStaffForHistory(s); setSubView('attendance'); }}
-                          size="sm"
-                          variant="secondary"
-                        />
-                        <TwentyFirstIconButton
-                          icon={Ico.pencil(14)}
-                          title="Edit / Reset Password"
-                          ariaLabel={`Edit ${s.displayName}`}
-                          onClick={() => openEditModal(s)}
-                          size="sm"
-                          variant="soft"
-                        />
-                        <TwentyFirstIconButton
-                          icon={Ico.power(14)}
-                          title="Reactivate Staff"
-                          ariaLabel={`Reactivate ${s.displayName}`}
-                          onClick={() => handleToggleStatus(s)}
-                          size="sm"
-                          variant="success"
-                        />
-                      </>
-                    }
-                  />
-                ))}
-              </div>
-            )
-          ) : !activeDesignation ? (
-            /* ── Designation Cards Grid (Strictly Active Staff Only) ── */
-            Object.keys(designationGroups).length === 0 ? (
-              activeStaffCount > 0 ? (
-                <EmptyState
-                  compact
-                  variant="search"
-                  message="No matching staff members."
-                  subtext="Try adjusting your search query."
-                />
-              ) : (
-                <EmptyState
-                  compact
-                  variant="generic"
-                  message="No active staff members found."
-                  subtext='Click "+ Add Staff" to create accounts.'
-                />
-              )
-            ) : (
-              <div style={{ display: 'grid', gap: '12px' }}>
-                {Object.entries(designationGroups).map(([designation, members]) => (
-                  <DentzyRowCard
-                    key={designation}
-                    avatarText={designation}
-                    title={designation}
-                    subtitle={`${members.length} active member${members.length !== 1 ? 's' : ''}`}
-                    onClick={() => setActiveDesignation(designation)}
-                    rightPills={
-                      <DentzyStatusPill type="orders" label={`${members.length} Active`} />
-                    }
-                  />
-                ))}
-              </div>
-            )
-          ) : (
-            /* ── Active Staff List Within Designation ── */
-            <div>
-              <h3 style={{ margin: '0 0 16px 0', fontSize: '1rem', fontWeight: 700, color: '#1a3028' }}>
-                {activeDesignation} ({(designationGroups[activeDesignation] || []).length})
-              </h3>
-              {(designationGroups[activeDesignation] || []).length === 0 ? (
-                <EmptyState compact variant="search" message="No matching staff in this designation." />
-              ) : (
-                <div style={{ display: 'grid', gap: '12px' }}>
-                  {(designationGroups[activeDesignation] || []).map(s => (
+              <div className="ad-user-list">
+                {filteredStaff.map((s) => {
+                  const isActive = s.status === 'active';
+                  return (
                     <DentzyRowCard
                       key={s.id}
                       avatarText={s.displayName || 'S'}
-                      title={s.displayName}
-                      badge={s.employeeId && <DentzyCaseChip caseId={`#${s.employeeId}`} />}
-                      subtitle={`@${s.username}${s.email ? ` | ${s.email}` : ''}`}
-                      rightPills={<DentzyStatusPill type="account" status="active" label="active" />}
-                      actions={
+                      avatarMuted={!isActive}
+                      title={s.displayName || s.username}
+                      badge={
+                        <DentzyStatusPill
+                          status={isActive ? 'approved' : 'archived'}
+                          label={isActive ? 'Active' : 'Archived'}
+                          type="account"
+                        />
+                      }
+                      subtitle={`@${s.username}${s.email ? ` · ${s.email}` : ''}`}
+                      dateIcon={Ico.clock(12)}
+                      dateText={formatOrderDateTime(s.createdAt)}
+                      rightPills={
                         <>
-                          <TwentyFirstIconButton
-                            icon={Ico.pencil(14)}
-                            title="Edit Staff"
-                            ariaLabel={`Edit ${s.displayName}`}
-                            onClick={() => openEditModal(s)}
-                            size="sm"
-                            variant="soft"
-                          />
-                          <TwentyFirstIconButton
-                            icon={Ico.power(14)}
-                            title="Deactivate Staff"
-                            ariaLabel="Deactivate"
-                            onClick={() => handleToggleStatus(s)}
-                            size="sm"
-                            variant="secondary"
-                          />
-                          <TwentyFirstIconButton
-                            icon={Ico.trash(14)}
-                            title="Archive / Deactivate Staff"
-                            ariaLabel={`Delete ${s.displayName}`}
-                            onClick={() => handleDeleteStaff(s)}
-                            size="sm"
-                            variant="danger"
-                          />
+                          {s.designation && <DentzyStatusPill label={s.designation} type="clinic" />}
+                          {s.employeeId && <DentzyCaseChip caseId={`#${s.employeeId}`} />}
                         </>
                       }
+                      actions={
+                        isActive ? (
+                          <>
+                            <TwentyFirstIconButton
+                              icon={Ico.pencil(14)}
+                              title="Edit Staff"
+                              ariaLabel={`Edit ${s.displayName}`}
+                              onClick={() => openEditModal(s)}
+                              size="sm"
+                              variant="soft"
+                            />
+                            <TwentyFirstIconButton
+                              icon={Ico.power(14)}
+                              title="Deactivate Staff"
+                              ariaLabel="Deactivate"
+                              onClick={() => handleToggleStatus(s)}
+                              size="sm"
+                              variant="secondary"
+                            />
+                            <TwentyFirstIconButton
+                              icon={Ico.trash(14)}
+                              title="Archive / Deactivate Staff"
+                              ariaLabel={`Delete ${s.displayName}`}
+                              onClick={() => handleDeleteStaff(s)}
+                              size="sm"
+                              variant="danger"
+                            />
+                          </>
+                        ) : (
+                          <>
+                            <TwentyFirstIconButton
+                              icon={Ico.history(14)}
+                              title="View Attendance History"
+                              ariaLabel={`Attendance history for ${s.displayName}`}
+                              onClick={() => { setSelectedStaffForHistory(s); setSubView('attendance'); }}
+                              size="sm"
+                              variant="secondary"
+                            />
+                            <TwentyFirstIconButton
+                              icon={Ico.pencil(14)}
+                              title="Edit / Reset Password"
+                              ariaLabel={`Edit ${s.displayName}`}
+                              onClick={() => openEditModal(s)}
+                              size="sm"
+                              variant="soft"
+                            />
+                            <TwentyFirstIconButton
+                              icon={Ico.power(14)}
+                              title="Reactivate Staff"
+                              ariaLabel={`Reactivate ${s.displayName}`}
+                              onClick={() => handleToggleStatus(s)}
+                              size="sm"
+                              variant="success"
+                            />
+                          </>
+                        )
+                      }
                     />
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
