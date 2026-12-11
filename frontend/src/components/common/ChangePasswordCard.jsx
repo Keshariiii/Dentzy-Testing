@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Icons } from './DashboardIcons';
+import { validatePassword } from '../../utils/validation';
 
 const DEFAULT_FORM = {
   currentPassword: '',
@@ -56,7 +57,8 @@ export default function ChangePasswordCard({
   onToggleOpen,
   showForgotLink = false,
   forgotHref = '/forgot-password',
-  minLength = 6,
+  minLength = 8,
+  requireStrong = true,
   submitLabel = 'Update Password',
   idPrefix = 'dz-pw',
   footerSlot = null,
@@ -114,6 +116,14 @@ export default function ChangePasswordCard({
     if (minLength > 0 && form.newPassword.length < minLength) {
       setLocalError(`New password must be at least ${minLength} characters.`);
       return;
+    }
+    if (requireStrong) {
+      const { rules, isValid } = validatePassword(form.newPassword);
+      if (!isValid) {
+        const firstFailed = rules.find((r) => !r.passed);
+        setLocalError(firstFailed ? `New password requires: ${firstFailed.label}.` : 'Password does not meet security requirements.');
+        return;
+      }
     }
     if (form.newPassword !== form.confirmPassword) {
       setLocalError('New passwords do not match.');

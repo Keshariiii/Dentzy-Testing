@@ -214,8 +214,8 @@ export default function StaffSettingsView({ resetTick = 0 }) {
       showToast('New password is required.', 'error');
       return;
     }
-    if (targetForm.newPassword.length < 6) {
-      showToast('New password must be at least 6 characters.', 'error');
+    if (targetForm.newPassword.length < 8) {
+      showToast('New password must be at least 8 characters.', 'error');
       return;
     }
     if (targetForm.newPassword !== targetForm.confirmPassword) {
@@ -707,14 +707,13 @@ export default function StaffSettingsView({ resetTick = 0 }) {
           <ChangePasswordCard
             className="sd-settings-card"
             title="Security & Password"
-            subtitle="Update your account password. Must be at least 6 characters."
+            subtitle="Update your account password. Must be at least 8 characters with uppercase, lowercase, number, and symbol."
             pwForm={pwForm}
             onFormChange={(field, value) => setPwForm((p) => ({ ...p, [field]: value }))}
             showPwState={showPw}
             onToggleShowPw={(key) => setShowPw((p) => ({ ...p, [key]: !p[key] }))}
             onSubmit={handlePasswordChange}
             saving={pwSaving}
-            minLength={6}
             submitLabel="Update Password"
             idPrefix="staff-pw"
           />

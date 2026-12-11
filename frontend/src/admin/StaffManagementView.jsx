@@ -68,8 +68,8 @@ const StaffManagementView = ({
       setCreateError('All fields are required.');
       return;
     }
-    if (createForm.password.length < 6) {
-      setCreateError('Password must be at least 6 characters.');
+    if (createForm.password.length < 8) {
+      setCreateError('Password must be at least 8 characters.');
       return;
     }
     setCreateSaving(true);
@@ -923,7 +923,7 @@ const StaffManagementView = ({
           </div>
           <div className="ad-pay-form-group">
             <label>Password</label>
-            <input type="text" placeholder="Min 6 characters" value={createForm.password}
+            <input type="text" placeholder="Min 8 characters" value={createForm.password}
               onChange={e => setCreateForm(f => ({ ...f, password: e.target.value }))} />
           </div>
           {createError && <div className="ad-pay-form-error">{createError}</div>}
