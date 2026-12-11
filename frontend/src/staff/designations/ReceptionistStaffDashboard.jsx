@@ -14,15 +14,14 @@ import CreateOrderModal from '../../components/common/CreateOrderModal';
 import PrintableInvoice from '../../components/common/PrintableInvoice';
 import {
   StaffSummaryTilesSkeleton,
-  DentistFinanceCardsSkeleton,
-  DentistCardSkeleton,
+  StaffRowSkeleton,
   StaffOrderRowSkeleton,
   StaffPayRowSkeleton,
 } from '../../components/SkeletonBlocks';
 import { formatINR, formatDoctorName } from '../../utils/format';
 import { openInvoiceWindow } from '../../utils/appleCompat';
 import useIsMobile from '../../hooks/useIsMobile';
-import { DentzyCard, DentzyCaseChip, DentzyKpiRow, DentzyStatusPill } from '../../components/common/DentzyCard';
+import { DentzyRowCard, DentzyCaseChip, DentzyKpiRow, DentzyStatusPill } from '../../components/common/DentzyCard';
 import { DentzyDataTable } from '../../components/common/DentzyChartTable';
 import DentzySearchBar from '../../components/common/DentzySearchBar';
 import EmptyState from '../../components/common/EmptyState';
@@ -552,7 +551,7 @@ export default function ReceptionistStaffDashboard() {
                 </div>
 
                 {loadingDentists ? (
-                  <DentistCardSkeleton />
+                  <StaffRowSkeleton count={5} />
                 ) : filteredDentists.length === 0 ? (
                   <EmptyState
                     compact
@@ -561,86 +560,22 @@ export default function ReceptionistStaffDashboard() {
                     subtext={dentistSearch ? 'No dentists matching your search query.' : 'No registered dentists in the system.'}
                   />
                 ) : (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '14px' }}>
+                  <div style={{ display: 'grid', gap: '12px' }}>
                     {filteredDentists.map((d) => {
                       const dentistId = d._id || d.id;
-                      const initials = (d.name || 'D')
-                        .split(' ')
-                        .map((n) => n[0])
-                        .join('')
-                        .slice(0, 2)
-                        .toUpperCase();
 
                       return (
-                        <DentzyCard
+                        <DentzyRowCard
                           key={dentistId}
-                          interactive={true}
+                          avatarText={d.name || 'D'}
+                          title={formatDoctorName(d.name, 'Unnamed Dentist')}
+                          subtitle={[d.clinicName || 'Clinic Name Not Provided', d.phone, d.email].filter(Boolean).join(' · ')}
                           onClick={() => {
                             setSelectedDentist(d);
                             fetchDentistDetail(dentistId);
                           }}
-                          style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '12px',
-                          }}
-                        >
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                              <div
-                                className="dz-avatar dz-avatar--square"
-                                style={{
-                                  width: '42px',
-                                  height: '42px',
-                                  background: 'var(--dz-color-surface-tint, #eef6f2)',
-                                  color: 'var(--dz-color-primary-accent, #1e5038)',
-                                  fontWeight: 800,
-                                  fontSize: '0.95rem',
-                                }}
-                              >
-                                {initials}
-                              </div>
-                              <div>
-                                <div style={{ fontWeight: 800, fontSize: '0.95rem', color: '#1e2924' }}>
-                                  {formatDoctorName(d.name, 'Unnamed Dentist')}
-                                </div>
-                                <div style={{ fontSize: '0.8rem', color: '#527264', fontWeight: 600 }}>
-                                  {d.clinicName || 'Clinic Name Not Provided'}
-                                </div>
-                              </div>
-                            </div>
-
-                            <span style={{ color: '#9ca3af', display: 'flex', alignItems: 'center' }}>
-                              {Ico.chevronRight(18)}
-                            </span>
-                          </div>
-
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.78rem', color: '#64748b' }}>
-                            {d.phone && (
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                {Ico.phone(12)}
-                                <span>{d.phone}</span>
-                              </div>
-                            )}
-                            {d.email && (
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                {Ico.mail(12)}
-                                <span>{d.email}</span>
-                              </div>
-                            )}
-                          </div>
-
-                          <div style={{ borderTop: '1px solid #f0f4f2', paddingTop: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#1e5038', background: '#eef6f2', padding: '2px 8px', borderRadius: '6px' }}>
-                              View Case History
-                            </span>
-                            {d.activeOrders !== undefined && (
-                              <span style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 600 }}>
-                                {d.activeOrders} active cases
-                              </span>
-                            )}
-                          </div>
-                        </DentzyCard>
+                          rightPills={d.activeOrders !== undefined ? <DentzyStatusPill type="orders" label={`${d.activeOrders} Active`} /> : null}
+                        />
                       );
                     })}
                   </div>
@@ -719,43 +654,25 @@ export default function ReceptionistStaffDashboard() {
                     {filteredSelectedDentistOrders.map((order) => {
                       const oid = order._id || order.id || order.caseId;
                       return (
-                        <DentzyCard
+                        <DentzyRowCard
                           key={oid}
-                          style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '10px',
-                          }}
-                        >
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '8px' }}>
-                            <div>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                                <DentzyCaseChip caseId={order.caseId} />
-                                <span style={{ fontSize: '0.92rem', fontWeight: 700, color: '#1e2924' }}>
-                                  {order.patientName || 'Unnamed Patient'}
-                                </span>
-                                <span style={{ fontSize: '0.75rem', fontWeight: 600, background: '#f0f4f2', color: '#2d5a45', padding: '2px 8px', borderRadius: '6px' }}>
-                                  {order.serviceType || 'Dental Case'}
-                                </span>
-                              </div>
-                            </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                              <DentzyStatusPill type="workflow" status={order.status || 'Pending'} />
-                              <span style={{ fontSize: '0.75rem', fontWeight: 700, background: '#e0ece5', color: '#1e5038', padding: '2px 8px', borderRadius: '6px' }}>
-                                Stage: {order.stage || 'received'}
-                              </span>
-                            </div>
-                          </div>
-
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', fontSize: '0.78rem', color: '#64748b' }}>
-                            <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
-                              {order.dueDate && <span>Due: {order.dueDate.slice(0, 10)}</span>}
-                              <span>Payment: <strong>{order.paymentStatus || 'Pending'}</strong></span>
-                              {order.paymentAmount > 0 && <span>Amount: {formatINR(order.paymentAmount)}</span>}
-                            </div>
-
-                            {/* Actions */}
-                            <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                          avatarText={order.patientName || order.caseId}
+                          title={order.patientName || 'Unnamed Patient'}
+                          badge={<DentzyCaseChip caseId={order.caseId} />}
+                          subtitle={[
+                            order.serviceType || 'Dental Case',
+                            order.dueDate ? `Due ${order.dueDate.slice(0, 10)}` : null,
+                            `Payment: ${order.paymentStatus || 'Pending'}${order.paymentAmount > 0 ? ` (${formatINR(order.paymentAmount)})` : ''}`,
+                          ].filter(Boolean).join(' · ')}
+                          rightPills={
+                            <DentzyStatusPill
+                              type="workflow"
+                              status={order.status || 'Pending'}
+                              label={order.stage ? `${order.status || 'Pending'} · ${order.stage}` : (order.status || 'Pending')}
+                            />
+                          }
+                          actions={
+                            <>
                               <TwentyFirstIconButton
                                 icon={Ico.pencil(14)}
                                 title="Edit Order Details"
@@ -790,9 +707,9 @@ export default function ReceptionistStaffDashboard() {
                                   variant="soft"
                                 />
                               )}
-                            </div>
-                          </div>
-                        </DentzyCard>
+                            </>
+                          }
+                        />
                       );
                     })}
                   </div>
@@ -855,17 +772,19 @@ export default function ReceptionistStaffDashboard() {
                 </h3>
 
                 {loadingAllPayments || loadingDentists ? (
-                  <DentistFinanceCardsSkeleton />
+                  <StaffRowSkeleton count={5} />
                 ) : (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '14px' }}>
+                  <div style={{ display: 'grid', gap: '12px' }}>
                     {dentistFinancialMap.map((item) => {
                       const d = item.dentist;
                       const dentistId = d._id || d.id;
 
                       return (
-                        <DentzyCard
+                        <DentzyRowCard
                           key={dentistId}
-                          interactive={true}
+                          avatarText={d.name || 'D'}
+                          title={formatDoctorName(d.name)}
+                          subtitle={`${d.clinicName || 'Clinic Name Not Provided'} · ${item.totalCases} cases · Billed ${formatINR(item.totalBilled)}`}
                           onClick={() => {
                             setSelectedPayDentist(d);
                             fetchPayDentistDetail(dentistId);
@@ -873,52 +792,14 @@ export default function ReceptionistStaffDashboard() {
                             setPayMonthFilter('all');
                             setPayStatusFilter('all');
                           }}
-                          style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '12px',
-                          }}
-                        >
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                            <div>
-                              <div style={{ fontWeight: 800, fontSize: '0.95rem', color: '#1e2924' }}>
-                                {formatDoctorName(d.name)}
-                              </div>
-                              <div style={{ fontSize: '0.8rem', color: '#527264', fontWeight: 600 }}>
-                                {d.clinicName}
-                              </div>
-                            </div>
-                            <span style={{ color: '#9ca3af', display: 'flex', alignItems: 'center' }}>
-                              {Ico.chevronRight(18)}
-                            </span>
-                          </div>
-
-                          {/* Financial Pills */}
-                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                            <span style={{ fontSize: '0.75rem', fontWeight: 600, background: '#f1f5f9', color: '#334155', padding: '3px 8px', borderRadius: '6px' }}>
-                              Billed: {formatINR(item.totalBilled)}
-                            </span>
-                            <span style={{ fontSize: '0.75rem', fontWeight: 600, background: '#dcfce7', color: '#15803d', padding: '3px 8px', borderRadius: '6px' }}>
-                              Collected: {formatINR(item.totalCollected)}
-                            </span>
-                            <span style={{ fontSize: '0.75rem', fontWeight: 600, background: '#fef3c7', color: '#b45309', padding: '3px 8px', borderRadius: '6px' }}>
-                              Pending: {formatINR(item.totalPending)}
-                            </span>
-                          </div>
-
-                          <div style={{ borderTop: '1px solid #f0f4f2', paddingTop: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem' }}>
-                            <span style={{ color: '#64748b' }}>{item.totalCases} total cases</span>
-                            {item.unpaidCount > 0 ? (
-                              <span style={{ fontWeight: 700, color: '#b91c1c', background: '#fee2e2', padding: '1px 8px', borderRadius: '10px' }}>
-                                {item.unpaidCount} unpaid
-                              </span>
+                          rightPills={
+                            item.unpaidCount > 0 ? (
+                              <DentzyStatusPill type="payment" status="Pending" label={`Pending: ${formatINR(item.totalPending)}`} />
                             ) : (
-                              <span style={{ fontWeight: 700, color: '#15803d', background: '#dcfce7', padding: '1px 8px', borderRadius: '10px' }}>
-                                All settled
-                              </span>
-                            )}
-                          </div>
-                        </DentzyCard>
+                              <DentzyStatusPill type="payment" status="Paid" label="All settled" />
+                            )
+                          }
+                        />
                       );
                     })}
                   </div>

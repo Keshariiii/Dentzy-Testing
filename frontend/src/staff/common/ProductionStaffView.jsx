@@ -8,22 +8,14 @@ import { TwentyFirstBottomNav } from '../../components/ui/twentyfirst-bottom-nav
 import StaffNoticeBar from '../../components/common/StaffNoticeBar';
 import StaffSettingsView from './StaffSettingsView';
 import { Skeleton } from '../../components/Skeleton';
-import { TaskCardSkeleton } from '../../components/SkeletonBlocks';
-import { DentzyCard, DentzyCaseChip, DentzyStatusPill } from '../../components/common/DentzyCard';
-import { DentzyPipelineChart } from '../../components/common/DentzyChartTable';
+import { StaffRowSkeleton } from '../../components/SkeletonBlocks';
+import { DentzyRowCard, DentzyCaseChip, DentzyStatusPill } from '../../components/common/DentzyCard';
 import DentzySearchBar from '../../components/common/DentzySearchBar';
 import PortalNavbar from '../../components/common/PortalNavbar';
 import PortalSidebar from '../../components/common/PortalSidebar';
 import { parseTeeth } from '../../utils/teeth';
 import { formatDate, formatDoctorName } from '../../utils/format';
 import '../StaffDashboard.css';
-
-const TECHNICIAN_STAGES = [
-  { key: 'received', label: 'Received', color: '#64748b' },
-  { key: 'design', label: 'Design', color: '#2d5a45' },
-  { key: 'production', label: 'Production', color: '#1d4ed8' },
-  { key: 'qc', label: 'QC', color: '#16a34a' },
-];
 
 /**
  * ProductionStaffView — Lean technician task engine shared across all 6 production designations:
@@ -198,14 +190,18 @@ export default function ProductionStaffView({ departmentName = 'Production', tit
     [pendingCount]
   );
 
-  // ── Render Stage Stepper ──────────────────────────────────────────────────
-  const renderStageStepper = (order) => {
+  // ── Render Task Card ──────────────────────────────────────────────────────
+  const renderTaskCard = (order) => {
     const orderId = order.id || order._id;
-    const currentIdx = TECHNICIAN_STAGES.findIndex((s) => s.key === order.stage);
-    const isDoneBeyond = currentIdx === -1 && (order.stage === 'dispatched' || order.stage === 'completed');
+    const teeth = parseTeeth(order);
+    const dueDate = formatDate(order.dueDate, null);
+    const priority = order.priority || 'Normal';
+    const isUrgent = ['urgent', 'rush', 'high'].includes(priority.toLowerCase());
     const isUpdating = updatingOrderId === orderId;
 
-    // Determine next logical stage
+    const dentist = formatDoctorName(order.dentistName || order.owner?.name, 'Practicing Dentist');
+    const clinic = order.clinicName || order.owner?.clinicName || 'Dental Clinic';
+
     let nextStage = null;
     let nextLabel = '';
     if (order.stage === 'received') {
@@ -220,12 +216,28 @@ export default function ProductionStaffView({ departmentName = 'Production', tit
     }
 
     return (
-      <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px solid #f1f5f3' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-          <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#708c80', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-            Production Stage
-          </span>
-          {nextStage && (
+      <DentzyRowCard
+        key={orderId}
+        avatarText={order.patientName || order.caseId}
+        title={order.patientName || 'Unknown Patient'}
+        badge={
+          <>
+            <DentzyCaseChip caseId={order.caseId || (orderId ? orderId.slice(0, 8) : 'CAS-—')} />
+            {isUrgent && <DentzyStatusPill type="priority" status={priority} label={priority} />}
+          </>
+        }
+        subtitle={`${dentist} · ${clinic} · ${order.serviceType || 'Dental Case'}${teeth.length ? ` · Teeth: ${teeth.join(', ')}` : ''}${order.shade ? ` · Shade: ${order.shade}` : ''}`}
+        dateIcon={dueDate ? Ico.clock(11) : undefined}
+        dateText={dueDate ? `Due ${dueDate}` : undefined}
+        rightPills={
+          <DentzyStatusPill
+            type="workflow"
+            status={order.status || order.stage || 'Pending'}
+            label={order.status || (order.stage ? order.stage.toUpperCase() : 'IN PROGRESS')}
+          />
+        }
+        actions={
+          nextStage ? (
             <button
               type="button"
               disabled={isUpdating}
@@ -235,204 +247,19 @@ export default function ProductionStaffView({ departmentName = 'Production', tit
                 color: nextStage === 'qc' ? '#ffffff' : '#1e5038',
                 border: nextStage === 'qc' ? 'none' : '1px solid #c8ded4',
                 borderRadius: '8px',
-                padding: '4px 10px',
-                fontSize: '0.75rem',
+                padding: '6px 12px',
+                fontSize: '0.78rem',
                 fontWeight: 600,
                 cursor: isUpdating ? 'not-allowed' : 'pointer',
                 opacity: isUpdating ? 0.6 : 1,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-                transition: 'all 0.15s ease',
+                whiteSpace: 'nowrap',
               }}
             >
               {isUpdating ? 'Updating...' : nextLabel}
             </button>
-          )}
-        </div>
-
-        {/* 4-step Stepper */}
-        <DentzyPipelineChart
-          stage={order.stage}
-          completed={isDoneBeyond}
-          stages={TECHNICIAN_STAGES}
-          onStepClick={(stageKey) => handleStageUpdate(orderId, stageKey)}
-          disabled={isUpdating}
-        />
-      </div>
-    );
-  };
-
-  // ── Render Task Card ──────────────────────────────────────────────────────
-  const renderTaskCard = (order) => {
-    const orderId = order.id || order._id;
-    const teeth = parseTeeth(order);
-    const dueDate = formatDate(order.dueDate, null);
-    const priority = order.priority || 'Normal';
-    const isUrgent = ['urgent', 'rush', 'high'].includes(priority.toLowerCase());
-
-    const dentist = formatDoctorName(order.dentistName || order.owner?.name, 'Practicing Dentist');
-    const clinic = order.clinicName || order.owner?.clinicName || 'Dental Clinic';
-
-    return (
-      <DentzyCard
-        key={orderId}
-        className="sd-order-card"
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '10px',
-        }}
-      >
-        {/* Top Header: Case ID, Priority, Status */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <DentzyCaseChip caseId={order.caseId || (orderId ? orderId.slice(0, 8) : 'CAS-—')} />
-
-            {/* Priority Badge */}
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-                padding: '2px 8px',
-                borderRadius: '9999px',
-                fontSize: '0.72rem',
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                letterSpacing: '0.03em',
-                background: isUrgent ? '#fef2f2' : '#f1f5f9',
-                color: isUrgent ? '#dc2626' : '#475569',
-                border: isUrgent ? '1px solid #fecaca' : '1px solid #e2e8f0',
-              }}
-            >
-              <span
-                style={{
-                  width: '6px',
-                  height: '6px',
-                  borderRadius: '50%',
-                  background: isUrgent ? '#dc2626' : '#94a3b8',
-                }}
-              />
-              {priority}
-            </span>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            {dueDate && (
-              <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>
-                Due {dueDate}
-              </span>
-            )}
-            <span
-              style={{
-                padding: '2px 8px',
-                borderRadius: '9999px',
-                fontSize: '0.72rem',
-                fontWeight: 600,
-                background: order.stage === 'qc' ? '#dcfce7' : '#eef6f2',
-                color: order.stage === 'qc' ? '#15803d' : '#1e5038',
-              }}
-            >
-              {order.status || (order.stage ? order.stage.toUpperCase() : 'IN PROGRESS')}
-            </span>
-          </div>
-        </div>
-
-        {/* Patient Name & Clinic / Dentist */}
-        <div>
-          <div style={{ fontSize: '1.05rem', fontWeight: 700, color: '#1a3028', lineHeight: 1.3 }}>
-            {order.patientName || 'Unknown Patient'}
-          </div>
-          <div style={{ fontSize: '0.82rem', color: '#64748b', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              {Ico.usersS ? Ico.usersS(13) : null}
-              <strong>{dentist}</strong>
-            </span>
-            <span>•</span>
-            <span style={{ color: '#708c80' }}>{clinic}</span>
-          </div>
-        </div>
-
-        {/* Clinical Metadata: Service Type, Teeth Badges, Shade */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
-          {/* Service */}
-          <span
-            style={{
-              background: '#f8faf9',
-              color: '#1a3028',
-              border: '1px solid #e0eae4',
-              borderRadius: '6px',
-              padding: '2px 8px',
-              fontSize: '0.78rem',
-              fontWeight: 600,
-            }}
-          >
-            {order.serviceType || order.service_category || 'Dental Restoration'}
-          </span>
-
-          {/* Shade */}
-          {order.shade && (
-            <span
-              style={{
-                background: '#fffbeb',
-                color: '#b45309',
-                border: '1px solid #fde68a',
-                borderRadius: '6px',
-                padding: '2px 8px',
-                fontSize: '0.78rem',
-                fontWeight: 600,
-              }}
-            >
-              Shade: {order.shade}
-            </span>
-          )}
-
-          {/* Teeth Badges */}
-          {teeth.length > 0 && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
-              {teeth.map((t, idx) => (
-                <span
-                  key={idx}
-                  style={{
-                    background: '#eef6f2',
-                    color: '#1e5038',
-                    border: '1px solid #cbe3d6',
-                    borderRadius: '6px',
-                    padding: '2px 6px',
-                    fontSize: '0.72rem',
-                    fontWeight: 700,
-                  }}
-                >
-                  #{t}
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Clinical Notes */}
-        {order.notes && (
-          <div
-            style={{
-              background: 'var(--dz-color-surface-subtle)',
-              border: '1px solid var(--dz-color-border-mint)',
-              padding: '8px 12px',
-              borderRadius: '8px',
-              fontSize: '0.8rem',
-              color: 'var(--dz-color-text-secondary)',
-              lineHeight: 1.4,
-              marginTop: '2px',
-            }}
-          >
-            <span style={{ fontWeight: 600, color: '#1e5038', marginRight: '6px' }}>Instructions:</span>
-            {order.notes}
-          </div>
-        )}
-
-        {/* Stage Stepper */}
-        {renderStageStepper(order)}
-      </DentzyCard>
+          ) : undefined
+        }
+      />
     );
   };
 
@@ -534,7 +361,7 @@ export default function ProductionStaffView({ departmentName = 'Production', tit
             </div>
 
             {loadingPending ? (
-              <TaskCardSkeleton count={4} />
+              <StaffRowSkeleton count={4} />
             ) : pendingTasks.length === 0 ? (
               <div
                 style={{
@@ -557,13 +384,7 @@ export default function ProductionStaffView({ departmentName = 'Production', tit
                 </p>
               </div>
             ) : (
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))',
-                  gap: '16px',
-                }}
-              >
+              <div style={{ display: 'grid', gap: '12px' }}>
                 {pendingTasks.map(renderTaskCard)}
               </div>
             )}
@@ -638,7 +459,7 @@ export default function ProductionStaffView({ departmentName = 'Production', tit
             </div>
 
             {loadingAll ? (
-              <TaskCardSkeleton count={4} />
+              <StaffRowSkeleton count={4} />
             ) : filteredAllTasks.length === 0 ? (
               <div
                 style={{
@@ -663,13 +484,7 @@ export default function ProductionStaffView({ departmentName = 'Production', tit
                 </p>
               </div>
             ) : (
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))',
-                  gap: '16px',
-                }}
-              >
+              <div style={{ display: 'grid', gap: '12px' }}>
                 {filteredAllTasks.map(renderTaskCard)}
               </div>
             )}

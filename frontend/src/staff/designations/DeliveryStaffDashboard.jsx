@@ -7,9 +7,9 @@ import { Icons as Ico } from '../../components/common/DashboardIcons';
 import { TwentyFirstBottomNav } from '../../components/ui/twentyfirst-bottom-nav';
 import StaffNoticeBar from '../../components/common/StaffNoticeBar';
 import StaffSettingsView from '../common/StaffSettingsView';
-import { DeliveryCardSkeleton } from '../../components/SkeletonBlocks';
+import { StaffRowSkeleton } from '../../components/SkeletonBlocks';
 import TwentyFirstIconButton from '../../components/ui/twentyfirst-icon-button';
-import { DentzyCard, DentzyCaseChip, DentzyStatusPill } from '../../components/common/DentzyCard';
+import { DentzyRowCard, DentzyCaseChip, DentzyStatusPill } from '../../components/common/DentzyCard';
 import DentzySearchBar from '../../components/common/DentzySearchBar';
 import PortalNavbar from '../../components/common/PortalNavbar';
 import PortalSidebar from '../../components/common/PortalSidebar';
@@ -290,7 +290,7 @@ export default function DeliveryStaffDashboard() {
             {/* ── Deliveries List ─────────────────────────────────────────────── */}
             {loading ? (
               <div style={{ marginTop: '12px' }}>
-                <DeliveryCardSkeleton count={4} />
+                <StaffRowSkeleton count={4} />
               </div>
             ) : displayedDeliveries.length === 0 ? (
               <div
@@ -317,7 +317,7 @@ export default function DeliveryStaffDashboard() {
                 </p>
               </div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div style={{ display: 'grid', gap: '12px' }}>
                 {displayedDeliveries.map((delivery) => {
                   const orderId = delivery.id || delivery._id || delivery.caseId;
                   const isUpdating = updatingId === orderId;
@@ -332,240 +332,103 @@ export default function DeliveryStaffDashboard() {
                   const phone = delivery.contactPhone || delivery.owner?.phone || '';
 
                   const isUrgent = (delivery.priority || '').toLowerCase() === 'urgent';
+                  const dateLabel = delivery.completed_at
+                    ? `Delivered ${formatDate(delivery.completed_at)}${formatTime(delivery.completed_at) ? ` ${formatTime(delivery.completed_at)}` : ''}`
+                    : delivery.dueDate
+                    ? `Due ${formatDate(delivery.dueDate)}`
+                    : undefined;
 
                   return (
-                    <DentzyCard
+                    <DentzyRowCard
                       key={orderId}
-                      style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '14px',
-                      }}
-                    >
-                      {/* ── ROW 1: WHAT (Case info, patient, restoration, priority, QC badge) ── */}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '8px' }}>
-                        <div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                            <DentzyCaseChip caseId={delivery.caseId || orderId} />
-                            <span style={{ fontSize: '0.92rem', fontWeight: 700, color: '#1e2924' }}>
-                              {delivery.patientName || 'Unnamed Patient'}
-                            </span>
-                            {/* Restoration Type */}
-                            <span
-                              style={{
-                                fontSize: '0.75rem',
-                                fontWeight: 600,
-                                background: '#f0f4f2',
-                                color: '#2d5a45',
-                                padding: '2px 8px',
-                                borderRadius: '6px',
-                              }}
-                            >
-                              {delivery.serviceType || 'Dental Case'}
-                            </span>
-                            {/* Teeth info */}
-                            {teeth.length > 0 && (
-                              <span
+                      avatarText={clinicName}
+                      title={clinicName}
+                      badge={
+                        <>
+                          <DentzyCaseChip caseId={delivery.caseId || orderId} />
+                          {isUrgent && <DentzyStatusPill type="priority" status="urgent" label="URGENT" />}
+                        </>
+                      }
+                      subtitle={`${dentistName} · ${delivery.patientName || 'Unnamed Patient'} · ${delivery.serviceType || 'Dental Case'}${teeth.length > 0 ? ` (${teeth.length}u)` : ''} · ${address}`}
+                      dateIcon={dateLabel ? Ico.calendar(11) : undefined}
+                      dateText={dateLabel}
+                      rightPills={<DentzyStatusPill type="workflow" status="qc" label="QC Passed" />}
+                      actions={
+                        (phone || !isDelivered) ? (
+                          <>
+                            {phone && (
+                              <a
+                                href={`tel:${phone.replace(/\s+/g, '')}`}
                                 style={{
-                                  fontSize: '0.72rem',
-                                  fontWeight: 600,
-                                  background: '#eef2f6',
-                                  color: '#3b5998',
-                                  padding: '2px 7px',
-                                  borderRadius: '6px',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '6px',
+                                  background: '#1e5038',
+                                  color: '#ffffff',
+                                  textDecoration: 'none',
+                                  padding: '6px 12px',
+                                  borderRadius: '8px',
+                                  fontSize: '0.78rem',
+                                  fontWeight: 700,
+                                }}
+                                title="Call clinic contact number"
+                              >
+                                {Ico.phone(13)}
+                                <span>Call {phone}</span>
+                              </a>
+                            )}
+                            {!isDelivered && isQCReady && (
+                              <button
+                                type="button"
+                                disabled={isUpdating}
+                                onClick={() => handleUpdateDeliveryStatus(orderId, 'in_progress')}
+                                style={{
+                                  background: '#1e5038',
+                                  color: '#ffffff',
+                                  border: 'none',
+                                  borderRadius: '10px',
+                                  padding: '8px 14px',
+                                  fontSize: '0.8rem',
+                                  fontWeight: 700,
+                                  cursor: isUpdating ? 'wait' : 'pointer',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '6px',
+                                  opacity: isUpdating ? 0.7 : 1,
                                 }}
                               >
-                                Teeth: {teeth.join(', ')} ({teeth.length} {teeth.length === 1 ? 'unit' : 'units'})
-                              </span>
+                                {Ico.truck(14)}
+                                <span>{isUpdating ? 'Dispatching...' : 'Start Delivery / Mark Dispatched'}</span>
+                              </button>
                             )}
-                          </div>
-                        </div>
-
-                        {/* Badges */}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <DentzyStatusPill
-                            type="priority"
-                            status={isUrgent ? 'urgent' : 'normal'}
-                            label={isUrgent ? 'URGENT' : 'Standard'}
-                          />
-                          <DentzyStatusPill
-                            type="workflow"
-                            status="qc"
-                            label="QC Passed"
-                            icon={Ico.check(12, 2.5)}
-                          />
-                        </div>
-                      </div>
-
-                      {/* ── ROW 2: WHERE (Clinic Name, Dentist, Address, Phone) ── */}
-                      <div
-                        style={{
-                          background: '#f8faf9',
-                          borderRadius: '12px',
-                          padding: '12px 14px',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '6px',
-                        }}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-                          <div>
-                            <div style={{ fontWeight: 800, fontSize: '0.95rem', color: '#1e2924' }}>
-                              {clinicName}
-                            </div>
-                            <div style={{ fontSize: '0.8rem', color: '#527264', fontWeight: 600 }}>
-                              {dentistName}
-                            </div>
-                          </div>
-
-                          {phone && (
-                            <a
-                              href={`tel:${phone.replace(/\s+/g, '')}`}
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '6px',
-                                background: '#1e5038',
-                                color: '#ffffff',
-                                textDecoration: 'none',
-                                padding: '6px 14px',
-                                borderRadius: '8px',
-                                fontSize: '0.78rem',
-                                fontWeight: 700,
-                                cursor: 'pointer',
-                                transition: 'opacity 0.15s ease',
-                              }}
-                              title="Call clinic contact number"
-                            >
-                              {Ico.phone(13)}
-                              <span>Call {phone}</span>
-                            </a>
-                          )}
-                        </div>
-
-                        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', marginTop: '4px' }}>
-                          <span style={{ color: '#1e5038', marginTop: '2px', flexShrink: 0 }}>
-                            {Ico.map(15)}
-                          </span>
-                          <span style={{ fontSize: '0.82rem', color: '#334155', lineHeight: 1.4 }}>
-                            {address}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* ── ROW 3: WHEN (Due Date, QC timestamp, Delivered timestamp) ── */}
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          flexWrap: 'wrap',
-                          gap: '8px',
-                          fontSize: '0.78rem',
-                          color: '#64748b',
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
-                          {delivery.dueDate && (
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontWeight: 600, color: '#334155' }}>
-                              {Ico.calendar(13)} Due: {formatDate(delivery.dueDate)}
-                            </span>
-                          )}
-                          {delivery.qc_at && (
-                            <span>QC Cleared: {formatDate(delivery.qc_at)} {formatTime(delivery.qc_at)}</span>
-                          )}
-                          {delivery.completed_at && (
-                            <span style={{ color: '#15803d', fontWeight: 600 }}>
-                              Delivered at: {formatDate(delivery.completed_at)} {formatTime(delivery.completed_at)}
-                            </span>
-                          )}
-                        </div>
-
-                        {/* Status Label */}
-                        <div style={{ fontWeight: 700 }}>
-                          {isQCReady && (
-                            <span style={{ color: '#d97706', background: '#fef3c7', padding: '3px 8px', borderRadius: '6px' }}>
-                              Ready for Pickup
-                            </span>
-                          )}
-                          {isDispatched && (
-                            <span style={{ color: '#0369a1', background: '#e0f2fe', padding: '3px 8px', borderRadius: '6px' }}>
-                              Out for Delivery
-                            </span>
-                          )}
-                          {isDelivered && (
-                            <span style={{ color: '#15803d', background: '#dcfce7', padding: '3px 8px', borderRadius: '6px' }}>
-                              Delivered Successfully
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* ── ROW 4: ACTIONS (Dispatch / Mark Delivered) ── */}
-                      {!isDelivered && (
-                        <div
-                          style={{
-                            borderTop: '1px solid #f0f4f2',
-                            paddingTop: '12px',
-                            display: 'flex',
-                            justifyContent: 'flex-end',
-                            gap: '10px',
-                          }}
-                        >
-                          {isQCReady && (
-                            <button
-                              type="button"
-                              disabled={isUpdating}
-                              onClick={() => handleUpdateDeliveryStatus(orderId, 'in_progress')}
-                              style={{
-                                background: '#1e5038',
-                                color: '#ffffff',
-                                border: 'none',
-                                borderRadius: '10px',
-                                padding: '9px 18px',
-                                fontSize: '0.84rem',
-                                fontWeight: 700,
-                                cursor: isUpdating ? 'wait' : 'pointer',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '8px',
-                                opacity: isUpdating ? 0.7 : 1,
-                                transition: 'background 0.15s ease',
-                              }}
-                            >
-                              {Ico.truck(15)}
-                              <span>{isUpdating ? 'Dispatching...' : 'Start Delivery / Mark Dispatched'}</span>
-                            </button>
-                          )}
-
-                          {isDispatched && (
-                            <button
-                              type="button"
-                              disabled={isUpdating}
-                              onClick={() => handleUpdateDeliveryStatus(orderId, 'completed')}
-                              style={{
-                                background: '#15803d',
-                                color: '#ffffff',
-                                border: 'none',
-                                borderRadius: '10px',
-                                padding: '9px 18px',
-                                fontSize: '0.84rem',
-                                fontWeight: 700,
-                                cursor: isUpdating ? 'wait' : 'pointer',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '8px',
-                                opacity: isUpdating ? 0.7 : 1,
-                                transition: 'background 0.15s ease',
-                              }}
-                            >
-                              {Ico.checkCircle(15, 2.5)}
-                              <span>{isUpdating ? 'Marking Delivered...' : 'Mark as Delivered'}</span>
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </DentzyCard>
+                            {!isDelivered && isDispatched && (
+                              <button
+                                type="button"
+                                disabled={isUpdating}
+                                onClick={() => handleUpdateDeliveryStatus(orderId, 'completed')}
+                                style={{
+                                  background: '#15803d',
+                                  color: '#ffffff',
+                                  border: 'none',
+                                  borderRadius: '10px',
+                                  padding: '8px 14px',
+                                  fontSize: '0.8rem',
+                                  fontWeight: 700,
+                                  cursor: isUpdating ? 'wait' : 'pointer',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '6px',
+                                  opacity: isUpdating ? 0.7 : 1,
+                                }}
+                              >
+                                {Ico.checkCircle(14, 2.5)}
+                                <span>{isUpdating ? 'Marking Delivered...' : 'Mark as Delivered'}</span>
+                              </button>
+                            )}
+                          </>
+                        ) : undefined
+                      }
+                    />
                   );
                 })}
               </div>

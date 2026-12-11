@@ -562,24 +562,18 @@ const StaffManagementView = ({
                 />
               )
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '14px' }}>
+              <div style={{ display: 'grid', gap: '12px' }}>
                 {Object.entries(designationGroups).map(([designation, members]) => (
-                  <DentzyCard
+                  <DentzyRowCard
                     key={designation}
-                    interactive
+                    avatarText={designation}
+                    title={designation}
+                    subtitle={`${members.length} active member${members.length !== 1 ? 's' : ''}`}
                     onClick={() => setActiveDesignation(designation)}
-                    style={{ textAlign: 'center', padding: '24px 16px' }}
-                  >
-                    <div style={{
-                      width: '52px', height: '52px', borderRadius: '50%', background: '#e8f5ee',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      fontWeight: 800, color: '#1e5038', fontSize: '1.1rem', margin: '0 auto 12px',
-                    }}>{members.length}</div>
-                    <div style={{ fontWeight: 700, fontSize: '0.92rem', color: '#1a3028' }}>{designation}</div>
-                    <div style={{ fontSize: '0.75rem', color: '#708c80', marginTop: '4px' }}>
-                      {members.length} active member{members.length !== 1 ? 's' : ''}
-                    </div>
-                  </DentzyCard>
+                    rightPills={
+                      <DentzyStatusPill type="orders" label={`${members.length} Active`} />
+                    }
+                  />
                 ))}
               </div>
             )
@@ -676,18 +670,23 @@ const StaffManagementView = ({
                 <EmptyState compact variant="generic" message="No records for this month." />
               ) : (
                 <div style={{ display: 'grid', gap: '8px' }}>
-                  {attendanceHistory.map(a => (
-                    <DentzyCard key={a.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px' }}>
-                      <span style={{ fontWeight: 600, fontSize: '0.88rem', color: '#1a3028' }}>
-                        {new Date(a.date + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' })}
-                      </span>
-                      <DentzyStatusPill
-                        type={a.status === 'Present' ? 'payment' : a.status === 'Half-day' ? 'priority' : 'workflow'}
-                        status={a.status === 'Present' ? 'Paid' : a.status === 'Half-day' ? 'High' : 'Cancelled'}
-                        label={a.status}
+                  {attendanceHistory.map(a => {
+                    const formattedDate = new Date(a.date + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' });
+                    return (
+                      <DentzyRowCard
+                        key={a.id}
+                        avatarText={a.status || 'A'}
+                        title={formattedDate}
+                        rightPills={
+                          <DentzyStatusPill
+                            type={a.status === 'Present' ? 'payment' : a.status === 'Half-day' ? 'priority' : 'workflow'}
+                            status={a.status === 'Present' ? 'Paid' : a.status === 'Half-day' ? 'High' : 'Cancelled'}
+                            label={a.status}
+                          />
+                        }
                       />
-                    </DentzyCard>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -772,46 +771,48 @@ const StaffManagementView = ({
           ) : (
             <div style={{ display: 'grid', gap: '10px' }}>
               {filteredInventory.map(item => (
-                <DentzyCard key={item.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '15px 20px', flexWrap: 'wrap', gap: '10px' }}>
-                  <div>
-                    <div style={{ fontWeight: 600, fontSize: '0.92rem', color: '#1a1a1a' }}>{item.item_name}</div>
-                    <div style={{ fontSize: '0.75rem', color: '#708c80', marginTop: '2px' }}>
-                      {item.quantity} {item.unit} {item.min_stock > 0 ? `(min: ${item.min_stock})` : ''}
-                      {item.quantity <= item.min_stock && item.min_stock > 0 &&
-                        <span style={{ color: '#dc2626', fontWeight: 600, marginLeft: '8px' }}>LOW STOCK</span>
-                      }
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <TwentyFirstIconButton
-                      icon={Ico.minus ? Ico.minus(14) : null}
-                      title="Decrease Stock"
-                      ariaLabel="Decrease Stock"
-                      onClick={() => handleUpdateStock(item, -1)}
-                      variant="secondary"
-                      size="sm"
-                      rounded="full"
-                    />
-                    <span style={{ fontWeight: 700, fontSize: '1rem', color: '#1e5038', minWidth: '28px', textAlign: 'center' }}>{item.quantity}</span>
-                    <TwentyFirstIconButton
-                      icon={Ico.plus ? Ico.plus(14) : null}
-                      title="Increase Stock"
-                      ariaLabel="Increase Stock"
-                      onClick={() => handleUpdateStock(item, 1)}
-                      variant="secondary"
-                      size="sm"
-                      rounded="full"
-                    />
-                    <TwentyFirstIconButton
-                      icon={Ico.trash ? Ico.trash(14) : null}
-                      title="Delete Item"
-                      ariaLabel={`Delete ${item.item_name}`}
-                      onClick={() => handleDeleteItem(item)}
-                      variant="danger"
-                      size="sm"
-                    />
-                  </div>
-                </DentzyCard>
+                <DentzyRowCard
+                  key={item.id}
+                  avatarText={item.item_name}
+                  title={item.item_name}
+                  badge={
+                    item.quantity <= item.min_stock && item.min_stock > 0 ? (
+                      <DentzyStatusPill type="priority" status="urgent" label="LOW STOCK" />
+                    ) : null
+                  }
+                  subtitle={`${item.quantity} ${item.unit}${item.min_stock > 0 ? ` (min: ${item.min_stock})` : ''}`}
+                  actions={
+                    <>
+                      <TwentyFirstIconButton
+                        icon={Ico.minus ? Ico.minus(14) : null}
+                        title="Decrease Stock"
+                        ariaLabel="Decrease Stock"
+                        onClick={() => handleUpdateStock(item, -1)}
+                        variant="secondary"
+                        size="sm"
+                        rounded="full"
+                      />
+                      <span style={{ fontWeight: 700, fontSize: '1rem', color: '#1e5038', minWidth: '28px', textAlign: 'center' }}>{item.quantity}</span>
+                      <TwentyFirstIconButton
+                        icon={Ico.plus ? Ico.plus(14) : null}
+                        title="Increase Stock"
+                        ariaLabel="Increase Stock"
+                        onClick={() => handleUpdateStock(item, 1)}
+                        variant="secondary"
+                        size="sm"
+                        rounded="full"
+                      />
+                      <TwentyFirstIconButton
+                        icon={Ico.trash ? Ico.trash(14) : null}
+                        title="Delete Item"
+                        ariaLabel={`Delete ${item.item_name}`}
+                        onClick={() => handleDeleteItem(item)}
+                        variant="danger"
+                        size="sm"
+                      />
+                    </>
+                  }
+                />
               ))}
             </div>
           )}
@@ -845,37 +846,29 @@ const StaffManagementView = ({
           ) : (
             <div style={{ display: 'grid', gap: '12px' }}>
               {filteredLeaderboard.map((s) => (
-                <DentzyCard key={s.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '15px 20px', flexWrap: 'wrap', gap: '10px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                    <div style={{
-                      width: '36px', height: '36px', borderRadius: '50%',
-                      background: s._rank === 1 ? '#fef9c3' : '#e8f5ee',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      fontWeight: 800, color: s._rank === 1 ? '#92400e' : '#1e5038', fontSize: '0.88rem',
-                    }}>#{s._rank}</div>
-                    <div>
-                      <div style={{ fontWeight: 600, fontSize: '0.92rem', color: '#1a1a1a', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                        <span>{s.displayName}</span>
-                        {s._rank === 1 && s.casesProcessed > 0 && (
-                          <DentzyStatusPill type="priority" status="High" label="Staff of the Month" />
-                        )}
-                      </div>
-                      <div style={{ fontSize: '0.75rem', color: '#708c80', marginTop: '2px' }}>
-                        @{s.username} {s.status !== 'active' && <span style={{ color: '#dc2626' }}>(inactive)</span>}
-                      </div>
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                    <DentzyStatusPill type="orders" label={`${s.casesProcessed} cases`} />
-                    <DentzyStatusPill type="payment" status="Paid" label={`${s.presentDays}d present`} />
-                    {s.halfDays > 0 && (
-                      <DentzyStatusPill type="priority" status="High" label={`${s.halfDays} half`} />
-                    )}
-                    {s.absentDays > 0 && (
-                      <DentzyStatusPill type="workflow" status="Cancelled" label={`${s.absentDays} absent`} />
-                    )}
-                  </div>
-                </DentzyCard>
+                <DentzyRowCard
+                  key={s.id}
+                  avatarText={String(s._rank)}
+                  title={s.displayName}
+                  badge={
+                    s._rank === 1 && s.casesProcessed > 0 ? (
+                      <DentzyStatusPill type="priority" status="High" label="Staff of the Month" />
+                    ) : null
+                  }
+                  subtitle={`@${s.username}${s.status !== 'active' ? ' (inactive)' : ''}`}
+                  rightPills={
+                    <>
+                      <DentzyStatusPill type="orders" label={`${s.casesProcessed} cases`} />
+                      <DentzyStatusPill type="payment" status="Paid" label={`${s.presentDays}d present`} />
+                      {s.halfDays > 0 && (
+                        <DentzyStatusPill type="priority" status="High" label={`${s.halfDays} half`} />
+                      )}
+                      {s.absentDays > 0 && (
+                        <DentzyStatusPill type="workflow" status="Cancelled" label={`${s.absentDays} absent`} />
+                      )}
+                    </>
+                  }
+                />
               ))}
             </div>
           )}
