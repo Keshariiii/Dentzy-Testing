@@ -65,9 +65,21 @@ describe('API Connectivity', () => {
 // ── Security Headers ────────────────────────────────────────────────────────
 
 describe('Security Headers', () => {
-  it('sets HSTS header', async () => {
-    const res = await envReq('/api/health');
+  it('sets HSTS header in production', async () => {
+    const res = await app.request('/api/health', {
+      headers: { 'Content-Type': 'application/json' },
+    }, { ...env, NODE_ENV: 'production' });
     assert.ok(res.headers.get('Strict-Transport-Security')?.includes('max-age'));
+  });
+
+  it('omits HSTS header outside production', async () => {
+    const omittedRes = await envReq('/api/health');
+    assert.equal(omittedRes.headers.get('Strict-Transport-Security'), null);
+
+    const devRes = await app.request('/api/health', {
+      headers: { 'Content-Type': 'application/json' },
+    }, { ...env, NODE_ENV: 'development' });
+    assert.equal(devRes.headers.get('Strict-Transport-Security'), null);
   });
 
   it('sets X-Content-Type-Options', async () => {

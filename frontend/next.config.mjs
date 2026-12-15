@@ -4,9 +4,18 @@ const nextConfig = {
   output: process.env.NODE_ENV === 'production' ? 'export' : undefined,
   distDir: process.env.NEXT_DIST_DIR || '.next',
   // Allowed development origins for LAN / mobile testing
-  allowedDevOrigins: process.env.ALLOWED_DEV_ORIGINS 
-    ? process.env.ALLOWED_DEV_ORIGINS.split(',').map(o => o.trim())
-    : ['localhost:3000', '127.0.0.1:3000', 'localhost', '127.0.0.1'],
+  allowedDevOrigins: process.env.ALLOWED_DEV_ORIGINS
+    ? process.env.ALLOWED_DEV_ORIGINS.split(',').map(o => o.trim()).filter(Boolean)
+    : [
+        'localhost:5173',
+        '127.0.0.1:5173',
+        '*.local:5173',
+        '*.local',
+        'localhost:3000',
+        '127.0.0.1:3000',
+        'localhost',
+        '127.0.0.1',
+      ],
 
   // API proxy — only active in local dev (never in static export)
   ...(process.env.NODE_ENV !== 'production' && {

@@ -152,13 +152,13 @@ export const OfflineQueueProvider = ({ children }) => {
           color: '#78350f',
           textAlign: 'center',
           padding: '8px 16px',
+          paddingTop: 'calc(8px + env(safe-area-inset-top, 0px))',
           fontSize: '0.78rem',
           fontWeight: 700,
           letterSpacing: '0.02em',
           boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
         }}>
-          You are offline — actions will be queued and synced automatically
-          {pendingCount > 0 && ` (${pendingCount} pending)`}
+          You are offline — reconnect to load updates and save changes
         </div>
       )}
     </OfflineQueueContext.Provider>

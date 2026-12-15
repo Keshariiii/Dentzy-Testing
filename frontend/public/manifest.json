@@ -1,26 +1,32 @@
 {
-  "name": "Dentzy - Dental Lab Solutions",
+  "id": "/",
+  "scope": "/",
+  "name": "Dentzy — Clinical Lab Portal",
   "short_name": "Dentzy",
-  "description": "Dentzy Clinical Lab Portal — Manage dental lab orders, track cases, and streamline your practice.",
+  "description": "Clinical dental lab order management and live production tracking",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0B1528",
-  "theme_color": "#0B1528",
+  "orientation": "portrait-primary",
+  "background_color": "#f0f5f2",
+  "theme_color": "#f0f5f2",
   "icons": [
     {
       "src": "/icon-192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
       "src": "/icon-512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "/dentzy-favicon-icon.png",
-      "sizes": "1024x1024",
-      "type": "image/png"
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

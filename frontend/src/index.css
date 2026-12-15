@@ -8,7 +8,7 @@
 
 html {
   scroll-behavior: smooth;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 :root {
@@ -37,7 +37,7 @@ body {
   background-color: var(--color-white);
   color: var(--color-text);
   line-height: 1.6;
-  overflow-x: hidden;
+  overflow-x: clip;
   width: 100%;
 }
 
@@ -263,19 +263,18 @@ img {
   border: 1px solid rgba(112, 140, 128, 0.12);
 }
 
-/* ── Clean App Viewport (Scrollbar hidden for clean native app appearance) ─── */
-html,
-body,
-* {
-  scrollbar-width: none !important; /* Firefox */
-  -ms-overflow-style: none !important; /* IE and Edge */
+/* ── Opt-In Scrollbar Hiding (keeps horizontal table/carousel scrollbars visible) ─── */
+.no-scrollbar,
+.dz-no-scrollbar {
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE and Edge */
 }
 
-::-webkit-scrollbar {
-  display: none !important; /* Chrome, Safari, Opera */
-  width: 0px !important;
-  height: 0px !important;
-  background: transparent !important;
+.no-scrollbar::-webkit-scrollbar,
+.dz-no-scrollbar::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, Opera */
+  width: 0;
+  height: 0;
 }
 
 /* ── Global Date & Month Inputs Polish ────────────────────────────────── */
@@ -286,43 +285,35 @@ input[type="month"] {
   font-family: inherit;
 }
 
-/* Hide raw browser dashes when empty and not focused */
-input[type="date"]:not(:focus):not([value])::-webkit-datetime-edit,
-input[type="date"]:not(:focus)[value=""]::-webkit-datetime-edit,
-input[type="date"]:not(:focus)[data-empty="true"]::-webkit-datetime-edit,
-input[type="month"]:not(:focus):not([value])::-webkit-datetime-edit,
-input[type="month"]:not(:focus)[value=""]::-webkit-datetime-edit,
-input[type="month"]:not(:focus)[data-empty="true"]::-webkit-datetime-edit {
-  color: transparent;
-}
+/* Custom empty-state placeholder only on pointer: fine (avoid WebKit touch overlap) */
+@media (pointer: fine) {
+  /* Hide raw browser dashes when empty and not focused */
+  input[type="date"]:not(:focus):not([value])::-webkit-datetime-edit,
+  input[type="date"]:not(:focus)[value=""]::-webkit-datetime-edit,
+  input[type="date"]:not(:focus)[data-empty="true"]::-webkit-datetime-edit,
+  input[type="month"]:not(:focus):not([value])::-webkit-datetime-edit,
+  input[type="month"]:not(:focus)[value=""]::-webkit-datetime-edit,
+  input[type="month"]:not(:focus)[data-empty="true"]::-webkit-datetime-edit {
+    color: transparent;
+  }
 
-/* Custom placeholder when empty */
-input[type="date"]:not(:focus):not([value])::before,
-input[type="date"]:not(:focus)[value=""]::before,
-input[type="date"]:not(:focus)[data-empty="true"]::before {
-  content: attr(placeholder);
-  position: absolute;
-  left: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: #64748b;
-  font-size: inherit;
-  font-weight: 500;
-  pointer-events: none;
-}
-
-input[type="month"]:not(:focus):not([value])::before,
-input[type="month"]:not(:focus)[value=""]::before,
-input[type="month"]:not(:focus)[data-empty="true"]::before {
-  content: attr(placeholder);
-  position: absolute;
-  left: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: #64748b;
-  font-size: inherit;
-  font-weight: 500;
-  pointer-events: none;
+  /* Custom placeholder when empty */
+  input[type="date"]:not(:focus):not([value])::before,
+  input[type="date"]:not(:focus)[value=""]::before,
+  input[type="date"]:not(:focus)[data-empty="true"]::before,
+  input[type="month"]:not(:focus):not([value])::before,
+  input[type="month"]:not(:focus)[value=""]::before,
+  input[type="month"]:not(:focus)[data-empty="true"]::before {
+    content: attr(placeholder);
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #64748b;
+    font-size: inherit;
+    font-weight: 500;
+    pointer-events: none;
+  }
 }
 
 /* Calendar picker indicator styling */
@@ -340,53 +331,45 @@ input[type="month"]::-webkit-calendar-picker-indicator:hover {
   transform: scale(1.08);
 }
 
-/* ── Global Search Bar Focus Outline Removal (Ponytail: zero outline across all dashboards) ── */
+/* ── Global Search Bar Focus Outline (preserve keyboard :focus-visible ring) ── */
 .sd-search,
-.sd-search:focus,
-.sd-search:focus-visible,
-.sd-search:active,
 .ad-search,
-.ad-search:focus,
-.ad-search:focus-visible,
-.ad-search:active,
 .ad-search-input,
-.ad-search-input:focus,
-.ad-search-input:focus-visible,
-.ad-search-input:active,
 .ma-search-input,
-.ma-search-input:focus,
-.ma-search-input:focus-visible,
-.ma-search-input:active,
 .ud-search-inline,
-.ud-search-inline:focus,
-.ud-search-inline:focus-visible,
-.ud-search-inline:active,
 .ud-search-input,
-.ud-search-input:focus,
-.ud-search-input:focus-visible,
-.ud-search-input:active,
 .cov-search-input,
-.cov-search-input:focus,
-.cov-search-input:focus-visible,
-.cov-search-input:active,
 .dz-search-input,
-.dz-search-input:focus,
-.dz-search-input:focus-visible,
-.dz-search-input:active,
-input[type="search"],
-input[type="search"]:focus,
-input[type="search"]:focus-visible,
-input[type="search"]:active {
-  outline: none !important;
-  box-shadow: none !important;
+input[type="search"] {
   -webkit-appearance: none;
 }
 
-.sd-search-wrap:focus-within,
-.ad-search-wrap:focus-within,
-.dz-search-bar:focus-within {
-  outline: none !important;
-  box-shadow: none !important;
+.sd-search:focus:not(:focus-visible),
+.ad-search:focus:not(:focus-visible),
+.ad-search-input:focus:not(:focus-visible),
+.ma-search-input:focus:not(:focus-visible),
+.ud-search-inline:focus:not(:focus-visible),
+.ud-search-input:focus:not(:focus-visible),
+.cov-search-input:focus:not(:focus-visible),
+.dz-search-input:focus:not(:focus-visible),
+input[type="search"]:focus:not(:focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+
+.sd-search-wrap .sd-search:focus-visible,
+.ad-search-wrap .ad-search:focus-visible,
+.ad-search-wrap .ad-search-input:focus-visible,
+.dz-search-bar .dz-search-input:focus-visible,
+.dz-search-bar input[type="search"]:focus-visible {
+  outline: none;
+}
+
+.sd-search-wrap:has(:focus-visible),
+.ad-search-wrap:has(:focus-visible),
+.dz-search-bar:has(:focus-visible) {
+  outline: 2px solid var(--dz-color-primary-accent, #1e5038);
+  outline-offset: 2px;
 }
 
 /* ── Global Shared Avatar, Button & Progress Utilities ─────────────────── */
@@ -443,7 +426,12 @@ input[type="search"]:active {
 
 @media (max-width: 767px) {
   .dz-btn { min-height: 44px; }
-  .dz-btn--sm { min-height: 40px; }
+  .dz-btn--sm { min-height: 44px; }
+  button.dz-avatar--sm,
+  a.dz-avatar--sm {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 
 .dz-progress-track {

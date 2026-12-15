@@ -26,11 +26,20 @@ const isAllowedOrigin = (origin, env) => {
       if (re.test(origin)) return origin;
     }
   }
-  // Local network — dev only
+  // Local network (localhost, 192.168.*, 10.*, 172.16-31.*) & native shells — dev only
   if (env?.NODE_ENV !== 'production') {
+    if (origin.startsWith('capacitor://') || origin.startsWith('ionic://')) {
+      return origin;
+    }
     try {
       const host = new URL(origin).hostname;
-      if (host === 'localhost' || host === '127.0.0.1' || /^192\.168\./.test(host) || /^10\./.test(host))
+      if (
+        host === 'localhost' ||
+        host === '127.0.0.1' ||
+        /^192\.168\./.test(host) ||
+        /^10\./.test(host) ||
+        /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+      )
         return origin;
     } catch { }
   }
@@ -53,7 +62,9 @@ app.use('*', async (c, next) => {
 // ── Security headers (100% HTTPS & Protection) ──────────────────────────────
 app.use('*', async (c, next) => {
   await next();
-  c.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
+  if (c.env?.NODE_ENV === 'production') {
+    c.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
+  }
   c.header('X-Content-Type-Options', 'nosniff');
   c.header('X-Frame-Options', 'DENY');
   c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
