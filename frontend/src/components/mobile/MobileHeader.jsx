@@ -12,7 +12,7 @@ import { useAuth } from '../../context/AuthContext';
 const dentzyLogo = '/dentzy-logo-v2.png';
 import './MobileHeader.css';
 
-const MobileHeader = ({ title = null, showBack = false, transparent = false, showLogin = true, onAvatarClick = null, onLogoClick = null, children = null, rightElement = null }) => {
+const MobileHeader = ({ title = null, showBack = false, transparent = false, showLogin = true, onAvatarClick = null, onLogoClick = null, logoAriaLabel = 'Dentzy Overview', children = null, rightElement = null }) => {
   const { user } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
@@ -45,8 +45,8 @@ const MobileHeader = ({ title = null, showBack = false, transparent = false, sho
           <button
             type="button"
             onClick={onLogoClick}
-            aria-label="Settings"
-            title="Settings"
+            aria-label={logoAriaLabel}
+            title={logoAriaLabel}
             style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', minWidth: 44, minHeight: 44 }}
           >
             <img src={dentzyLogo} alt="Dentzy" className="m-header__logo" />
