@@ -13,16 +13,10 @@
   flex-direction: column;
 }
 
-@media (max-width: 768px) {
-  .com-modal-content {
-    max-height: calc(85dvh - 24px);
-  }
-}
-
 .com-header {
   padding: 16px 20px;
-  background: #f8fafc;
-  border-bottom: 1px solid #e2e8f0;
+  background: var(--dz-color-surface-subtle, #f8faf9);
+  border-bottom: 1px solid var(--dz-color-border-mint, #e2ece6);
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -41,8 +35,8 @@
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--dz-color-primary-accent);
-  background: #ecfdf5;
-  border: 1px solid #d1fae5;
+  background: #e8f5ee;
+  border: 1px solid #c2dcd0;
   padding: 2px 8px;
   border-radius: 9999px;
   width: fit-content;
@@ -53,13 +47,13 @@
   margin: 0;
   font-size: 1.15rem;
   font-weight: 800;
-  color: #0f172a;
+  color: var(--dz-color-charcoal, #1e2824);
 }
 
 .com-subtitle {
   margin: 0;
   font-size: 0.8rem;
-  color: #64748b;
+  color: #4a7060;
 }
 
 .com-dentist-name {
@@ -69,19 +63,86 @@
 .com-close-btn {
   background: transparent;
   border: none;
-  color: #94a3b8;
-  padding: 4px;
-  border-radius: 8px;
+  color: #4a7060;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px;
+  border-radius: 10px;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   transition: all 0.15s ease;
 }
 
 .com-close-btn:hover {
-  background: #f1f5f9;
-  color: #0f172a;
+  background: #eef6f2;
+  color: var(--dz-color-charcoal, #1e2824);
+}
+
+.com-step-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 10px 16px;
+  background: var(--dz-color-surface-subtle, #f8faf9);
+  border-bottom: 1px solid var(--dz-color-border-mint, #e2ece6);
+  flex-shrink: 0;
+}
+
+.com-step-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--dz-color-border-strong, #c2dcd0);
+  background: #ffffff;
+  color: #4a7060;
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.com-step-pill:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.com-step-pill--active {
+  background: var(--dz-color-primary-accent, #1e5038);
+  border-color: var(--dz-color-primary-accent, #1e5038);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.com-step-pill--done {
+  background: #e8f5ee;
+  border-color: #a3bfb1;
+  color: var(--dz-color-primary-accent, #1e5038);
+}
+
+.com-step-num {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(30, 80, 56, 0.12);
+  color: inherit;
+  flex-shrink: 0;
+}
+
+.com-step-pill--active .com-step-num {
+  background: rgba(255, 255, 255, 0.22);
 }
 
 .com-form {
@@ -128,7 +189,7 @@
 .com-label {
   font-size: 0.78rem;
   font-weight: 700;
-  color: #334155;
+  color: var(--dz-color-charcoal, #1e2824);
   letter-spacing: 0.01em;
 }
 
@@ -138,21 +199,15 @@
   gap: 12px;
 }
 
-@media (max-width: 600px) {
-  .com-grid-2 {
-    grid-template-columns: 1fr;
-  }
-}
-
 .com-input,
 .com-select,
 .com-textarea {
   width: 100%;
   padding: 9px 12px;
-  font-size: 0.85rem;
-  color: #1e293b;
+  font-size: 0.88rem;
+  color: var(--dz-color-charcoal, #1e2824);
   background: #ffffff;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--dz-color-border-strong, #c2dcd0);
   border-radius: 8px;
   transition: all 0.15s ease;
   outline: none;
@@ -176,7 +231,7 @@
 .com-icon-prefix {
   position: absolute;
   left: 10px;
-  color: #94a3b8;
+  color: #6b7280;
   pointer-events: none;
 }
 
@@ -317,8 +372,8 @@
 }
 
 .com-price-section {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--dz-color-surface-subtle, #f8faf9);
+  border: 1px solid var(--dz-color-border-mint, #e2ece6);
   border-radius: 10px;
   padding: 12px 14px;
   display: flex;
@@ -340,8 +395,31 @@
 
 .com-price-hint {
   margin: 0;
-  font-size: 0.72rem;
-  color: #64748b;
+  font-size: 0.75rem;
+  color: #4a7060;
+}
+
+.com-discount-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.com-discount-input-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.com-discount-toggle {
+  padding: 6px 12px;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.com-discount-summary {
+  margin-top: 4px;
+  color: #92400e;
+  font-weight: 600;
 }
 
 .com-actions {
@@ -349,26 +427,30 @@
   justify-content: flex-end;
   gap: 10px;
   padding: 14px 20px;
-  border-top: 1px solid #f1f5f9;
+  border-top: 1px solid var(--dz-color-border-mint, #e2ece6);
   background: var(--dz-color-surface-subtle);
   flex-shrink: 0;
 }
 
 .com-cancel-btn {
   padding: 9px 16px;
-  font-size: 0.82rem;
+  font-size: 0.85rem;
   font-weight: 600;
-  color: #64748b;
-  background: transparent;
-  border: 1px solid #cbd5e1;
+  color: #4a7060;
+  background: #ffffff;
+  border: 1px solid var(--dz-color-border-strong, #c2dcd0);
   border-radius: 8px;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   transition: all 0.15s ease;
 }
 
 .com-cancel-btn:hover {
-  background: #f8fafc;
-  color: #0f172a;
+  background: #eef6f2;
+  color: var(--dz-color-charcoal, #1e2824);
 }
 
 .com-submit-btn {
@@ -383,12 +465,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   transition: all 0.15s ease;
   box-shadow: 0 1px 3px rgba(30, 80, 56, 0.3);
 }
 
 .com-submit-btn:hover:not(:disabled) {
-  background: #143827;
+  background: #174230;
 }
 
 .com-submit-btn:disabled {
@@ -403,4 +486,78 @@
   border-top-color: #ffffff;
   border-radius: 50%;
   animation: spin 0.6s linear infinite;
+}
+
+@media (max-width: 767px) {
+  .com-modal-content {
+    max-height: calc(85dvh - 24px);
+  }
+
+  .com-header {
+    padding: 14px 16px;
+  }
+
+  .com-form-body {
+    padding: 16px;
+  }
+
+  .com-grid-2 {
+    grid-template-columns: 1fr;
+  }
+
+  .com-cat-tabs {
+    flex-wrap: wrap;
+  }
+
+  .com-input,
+  .com-select,
+  .com-textarea {
+    font-size: 1rem;
+    min-height: 44px;
+  }
+
+  .com-close-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .com-cat-tab,
+  .com-arch-btn,
+  .com-discount-toggle,
+  .com-cancel-btn,
+  .com-submit-btn,
+  .com-next-btn,
+  .com-back-btn,
+  .com-clasp-counter button {
+    min-height: 44px;
+  }
+
+  .com-clasp-counter button {
+    min-width: 44px;
+  }
+
+  .com-discount-row {
+    flex-wrap: wrap;
+  }
+
+  .com-discount-input-wrap {
+    flex: 1 1 100%;
+  }
+
+  .com-discount-toggle {
+    flex: 1;
+  }
+
+  .com-actions {
+    padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .com-cancel-btn {
+    flex: 0 0 auto;
+    min-width: 88px;
+  }
+
+  .com-submit-btn {
+    flex: 1;
+  }
 }

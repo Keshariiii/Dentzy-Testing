@@ -18,6 +18,8 @@ import { useAuth } from '../../../context/AuthContext';
 import { useMaintenance } from '../../../context/MaintenanceContext';
 import MaintenanceScreen from '../../../components/MaintenanceScreen';
 import PortalNavbar from '../../../components/common/PortalNavbar';
+import MobileHeader from '../../../components/mobile/MobileHeader';
+import useIsMobile from '../../../hooks/useIsMobile';
 import { PipelineSteps } from '../../../components/common/ProductionPipeline';
 import { DentzyStatusPill } from '../../../components/common/DentzyCard';
 import OrderDetailModal from '../../../components/OrderDetailModal';
@@ -47,6 +49,7 @@ const FILTERS = [
 
 export default function PipelinePage() {
   const router = useRouter();
+  const isMobile = useIsMobile();
   const { user, loading: authLoading, authFetch, DASH_URL } = useAuth();
   const { isDentistBlocked } = useMaintenance();
 
@@ -123,33 +126,43 @@ export default function PipelinePage() {
 
   return (
     <div className="plp-viewport">
-      {/* ── Dentzy Top Header (canonical shared PortalNavbar) ─────── */}
-      <PortalNavbar
-        portalTitle="Production Pipelines"
-        logoHref="/dashboard"
-        centerContent={
-          <nav className="plp-breadcrumbs" aria-label="Breadcrumb">
-            <Link href="/dashboard" className="plp-breadcrumb-link">Dashboard</Link>
-            <span className="plp-breadcrumb-sep">/</span>
-            <span className="plp-breadcrumb-current">Production Pipelines</span>
-          </nav>
-        }
-        user={{
-          name: formatDoctorName(userName),
-          role: 'Dentist Portal',
-          avatar: initials,
-          onProfileClick: () => router.push('/dashboard?tab=profile'),
-        }}
-      />
+      {/* ── Dentzy Top Header: MobileHeader (< 768px) or PortalNavbar (>= 768px) ─────── */}
+      {isMobile ? (
+        <MobileHeader
+          title="Production Pipelines"
+          showBack={true}
+          onAvatarClick={() => router.push('/dashboard?tab=profile')}
+        />
+      ) : (
+        <PortalNavbar
+          portalTitle="Production Pipelines"
+          logoHref="/dashboard"
+          centerContent={
+            <nav className="plp-breadcrumbs" aria-label="Breadcrumb">
+              <Link href="/dashboard" className="plp-breadcrumb-link">Dashboard</Link>
+              <span className="plp-breadcrumb-sep">/</span>
+              <span className="plp-breadcrumb-current">Production Pipelines</span>
+            </nav>
+          }
+          user={{
+            name: formatDoctorName(userName),
+            role: 'Dentist Portal',
+            avatar: initials,
+            onProfileClick: () => router.push('/dashboard?tab=profile'),
+          }}
+        />
+      )}
 
       {/* ── Content container ───────────────────────────────────── */}
       <div className="plp-container">
         {/* Page header with title & active count */}
         <div className="plp-page-header">
-          <Link href="/dashboard" className="plp-back-btn">
-            {Ico.arrowLeft(16, 2.5)}
-            Back to Dashboard
-          </Link>
+          {!isMobile && (
+            <Link href="/dashboard" className="plp-back-btn">
+              {Ico.arrowLeft(16, 2.5)}
+              Back to Dashboard
+            </Link>
+          )}
           <div className="plp-title-row">
             <div>
               <h1 className="plp-title">Production Pipelines</h1>

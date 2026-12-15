@@ -17,7 +17,7 @@
 }
 
 .odm-modal-wrap {
-  max-width: 640px !important;
+  max-width: 40rem !important;
   background: #ffffff;
 }
 
@@ -29,7 +29,7 @@
   max-height: 88vh;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   .odm-modal-content {
     max-height: calc(85dvh - 24px);
   }
@@ -38,7 +38,7 @@
 .odm-modal {
   background: #ffffff;
   width: 100%;
-  max-width: 600px;
+  max-width: 37.5rem;
   max-height: 90vh;
   border-radius: 20px;
   box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.15);
@@ -89,7 +89,8 @@
   border-radius: 4px;
 }
 
-.odm-case-wrap {
+.odm-case-wrap,
+.odm-case-badge-wrap {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -109,12 +110,14 @@
 }
 
 .odm-close-btn {
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   border-radius: 50%;
   border: none;
   background: #f1f5f9;
-  color: var(--dz-color-text-muted);
+  color: var(--dz-color-primary-dark, #4a7060);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -152,7 +155,7 @@
 }
 
 .odm-email {
-  color: var(--dz-color-text-light);
+  color: var(--dz-color-text-muted, #6b7280);
 }
 
 /* ── Pipeline Progress Bar ──────────────────── */
@@ -166,7 +169,7 @@
 .odm-pipeline-title {
   font-size: 0.72rem;
   font-weight: 700;
-  color: var(--dz-color-primary);
+  color: var(--dz-color-primary-dark, #4a7060);
   text-transform: uppercase;
   letter-spacing: 0.5px;
   margin-bottom: 12px;
@@ -194,7 +197,7 @@
 .odm-grid-label {
   font-size: 0.7rem;
   font-weight: 600;
-  color: var(--dz-color-primary);
+  color: var(--dz-color-primary-dark, #4a7060);
   text-transform: uppercase;
 }
 
@@ -356,7 +359,7 @@
 }
 
 /* ── Mobile Layout ──────────────────────────── */
-@media (max-width: 640px) {
+@media (max-width: 767px) {
   .odm-overlay {
     align-items: flex-end;
     padding: 0;
@@ -364,13 +367,25 @@
   .odm-modal {
     border-radius: 20px 20px 0 0;
     max-height: 85vh;
+    max-height: 85dvh;
     padding: 20px;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
     animation: slideUpSheet 0.25s ease-out;
+  }
+  .odm-body {
+    padding: 16px 18px calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+  .odm-footer {
+    flex-wrap: wrap;
+    padding-bottom: calc(4px + env(safe-area-inset-bottom, 0px));
   }
   .odm-grid {
     grid-template-columns: repeat(2, 1fr); /* #43 — Keep 2-col on mobile, content is small */
   }
-  .odm-close-btn,
+  .odm-close-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
   .odm-delete-btn,
   .odm-close-footer-btn {
     min-height: 44px;

@@ -3,16 +3,12 @@ import React, { useState, useEffect, useMemo } from 'react';
 import BaseModal from '../ui/BaseModal';
 import ToothChart from './ToothChart';
 import {
-  FileText,
   Calendar,
   Check,
-  AlertCircle,
   X,
   User,
-  Layers,
-  Clock,
-  ShieldCheck,
-  IndianRupee,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import TwentyFirstIconButton from '../ui/twentyfirst-icon-button';
 import { Icons as Ico } from './DashboardIcons';
@@ -20,6 +16,7 @@ import './CreateOrderModal.css';
 import { inferDepartment } from '../../utils/roles';
 import { formatDoctorName } from '../../utils/format';
 import { safeShowPicker } from '../../utils/appleCompat';
+import { useIsMobile } from '../../hooks/useIsMobile';
 
 /**
  * Official Dentzy Rate Card Catalog (from further plans.md §4.2)
@@ -79,9 +76,19 @@ export default function CreateOrderModal({
   const [discountMode, setDiscountMode] = useState('flat'); // 'flat' (₹) or 'percent' (%)
   const [assignedDepartment, setAssignedDepartment] = useState('Ceramic');
 
+  const isMobile = useIsMobile();
+  const [mobileStep, setMobileStep] = useState(1);
+
   // Auto price detector state with manual override latch
   const [manualAmount, setManualAmount] = useState('');
   const [isPriceOverridden, setIsPriceOverridden] = useState(false);
+
+  // Reset mobile progressive flow whenever modal opens
+  useEffect(() => {
+    if (isOpen) {
+      setMobileStep(1);
+    }
+  }, [isOpen]);
 
   // Sync dentist when prop changes
   useEffect(() => {
@@ -174,12 +181,18 @@ export default function CreateOrderModal({
     }
   };
 
+  const dentistIdToUse = dentist?._id || dentist?.id || selectedDentistId;
+  const canProceedStep1 = Boolean(patientName.trim() && dentistIdToUse);
+
   // Handle Submit
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isMobile && mobileStep === 1) {
+      if (canProceedStep1) setMobileStep(2);
+      return;
+    }
     if (!patientName.trim()) return;
 
-    const dentistIdToUse = dentist?._id || dentist?.id || selectedDentistId;
     if (!dentistIdToUse) return;
 
     const finalAmount = Number(displayAmount) > 0 ? Number(displayAmount) : (autoAmount > 0 ? autoAmount : 750);
@@ -258,305 +271,393 @@ export default function CreateOrderModal({
           </button>
         </div>
 
+        {/* Mobile 2-Step Indicator (< 768px) */}
+        {isMobile && (
+          <div className="com-step-bar" role="tablist" aria-label="Order creation steps">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobileStep === 1}
+              className={`com-step-pill ${mobileStep === 1 ? 'com-step-pill--active' : 'com-step-pill--done'}`}
+              onClick={() => setMobileStep(1)}
+            >
+              <span className="com-step-num">1</span>
+              <span>Patient &amp; Restoration</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobileStep === 2}
+              className={`com-step-pill ${mobileStep === 2 ? 'com-step-pill--active' : ''}`}
+              disabled={!canProceedStep1}
+              onClick={() => canProceedStep1 && setMobileStep(2)}
+            >
+              <span className="com-step-num">2</span>
+              <span>Teeth, Price &amp; Notes</span>
+            </button>
+          </div>
+        )}
+
         {/* Form Body */}
         <form className="com-form" onSubmit={handleSubmit}>
           <div className="com-form-body">
-            {/* Optional Dentist Selector if not preselected */}
-          {!dentist && dentistList.length > 0 && (
-            <div className="com-field">
-              <label className="com-label">Select Dentist *</label>
-              <select
-                className="com-select"
-                value={selectedDentistId}
-                onChange={e => setSelectedDentistId(e.target.value)}
-                required
-              >
-                <option value="">-- Choose Dentist --</option>
-                {dentistList.map(d => (
-                  <option key={d._id || d.id} value={d._id || d.id}>
-                    {formatDoctorName(d.name, 'Dentist')} {d.clinicName ? `(${d.clinicName})` : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
+            {(!isMobile || mobileStep === 1) && (
+              <>
+                {/* Optional Dentist Selector if not preselected */}
+                {!dentist && dentistList.length > 0 && (
+                  <div className="com-field">
+                    <label htmlFor="com-dentist-select" className="com-label">Select Dentist *</label>
+                    <select
+                      id="com-dentist-select"
+                      className="com-select"
+                      value={selectedDentistId}
+                      onChange={e => setSelectedDentistId(e.target.value)}
+                      required
+                    >
+                      <option value="">-- Choose Dentist --</option>
+                      {dentistList.map(d => (
+                        <option key={d._id || d.id} value={d._id || d.id}>
+                          {formatDoctorName(d.name, 'Dentist')} {d.clinicName ? `(${d.clinicName})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
-          {/* 1. Patient Name */}
-          <div className="com-field">
-            <label className="com-label">Patient Name *</label>
-            <div className="com-input-with-icon">
-              <User size={15} className="com-icon-prefix" />
-              <input
-                type="text"
-                className="com-input"
-                placeholder="Enter patient full name..."
-                value={patientName}
-                onChange={e => setPatientName(e.target.value)}
-                required
-              />
-            </div>
-          </div>
+                {/* 1. Patient Name */}
+                <div className="com-field">
+                  <label htmlFor="com-patient-name" className="com-label">Patient Name *</label>
+                  <div className="com-input-with-icon">
+                    <User size={15} className="com-icon-prefix" />
+                    <input
+                      id="com-patient-name"
+                      type="text"
+                      className="com-input"
+                      placeholder="Enter patient full name..."
+                      value={patientName}
+                      onChange={e => setPatientName(e.target.value)}
+                      required
+                    />
+                  </div>
+                </div>
 
-          {/* 2. Category Selector */}
-          <div className="com-field">
-            <label className="com-label">Material / Service Category</label>
-            <div className="com-cat-tabs">
-              {CATEGORIES.map(cat => (
-                <button
-                  type="button"
-                  key={cat}
-                  className={`com-cat-tab ${activeCategory === cat ? 'com-cat-tab--active' : ''}`}
-                  onClick={() => handleCategoryChange(cat)}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
-          </div>
+                {/* 2. Category Selector */}
+                <div className="com-field">
+                  <label id="com-category-label" htmlFor={`com-category-${CATEGORIES[0]}`} className="com-label">
+                    Material / Service Category
+                  </label>
+                  <div className="com-cat-tabs" role="group" aria-labelledby="com-category-label">
+                    {CATEGORIES.map(cat => (
+                      <button
+                        type="button"
+                        key={cat}
+                        id={`com-category-${cat}`}
+                        className={`com-cat-tab ${activeCategory === cat ? 'com-cat-tab--active' : ''}`}
+                        onClick={() => handleCategoryChange(cat)}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-          {/* 3. Product Catalog Item */}
-          <div className="com-field">
-            <label className="com-label">Product Item (Rate Card)</label>
-            <select
-              className="com-select"
-              value={selectedProductId}
-              onChange={e => handleProductChange(e.target.value)}
-            >
-              {RATE_CARD.filter(p => p.category === activeCategory).map(p => (
-                <option key={p.id} value={p.id}>
-                  {p.name} — ₹{p.price.toLocaleString('en-IN')}/{p.metric}
-                </option>
-              ))}
-            </select>
-          </div>
+                {/* 3. Product Catalog Item */}
+                <div className="com-field">
+                  <label htmlFor="com-product-select" className="com-label">Product Item (Rate Card)</label>
+                  <select
+                    id="com-product-select"
+                    className="com-select"
+                    value={selectedProductId}
+                    onChange={e => handleProductChange(e.target.value)}
+                  >
+                    {RATE_CARD.filter(p => p.category === activeCategory).map(p => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} — ₹{p.price.toLocaleString('en-IN')}/{p.metric}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-          {/* Restoration Type & Production Department */}
-          <div className="com-grid-2">
-            <div className="com-field">
-              <label className="com-label">Restoration Type</label>
-              <select
-                className="com-select"
-                value={restorationType}
-                onChange={e => setRestorationType(e.target.value)}
-              >
-                {RESTORATION_TYPES.map(rt => (
-                  <option key={rt} value={rt}>{rt}</option>
-                ))}
-              </select>
-            </div>
+                {/* Restoration Type & Production Department */}
+                <div className="com-grid-2">
+                  <div className="com-field">
+                    <label htmlFor="com-restoration-type" className="com-label">Restoration Type</label>
+                    <select
+                      id="com-restoration-type"
+                      className="com-select"
+                      value={restorationType}
+                      onChange={e => setRestorationType(e.target.value)}
+                    >
+                      {RESTORATION_TYPES.map(rt => (
+                        <option key={rt} value={rt}>{rt}</option>
+                      ))}
+                    </select>
+                  </div>
 
-            <div className="com-field">
-              <label className="com-label">Production Department</label>
-              <select
-                className="com-select"
-                value={assignedDepartment}
-                onChange={e => setAssignedDepartment(e.target.value)}
-              >
-                {PRODUCTION_DEPARTMENTS.map(dept => (
-                  <option key={dept} value={dept}>{dept}</option>
-                ))}
-              </select>
-            </div>
-          </div>
+                  <div className="com-field">
+                    <label htmlFor="com-department" className="com-label">Production Department</label>
+                    <select
+                      id="com-department"
+                      className="com-select"
+                      value={assignedDepartment}
+                      onChange={e => setAssignedDepartment(e.target.value)}
+                    >
+                      {PRODUCTION_DEPARTMENTS.map(dept => (
+                        <option key={dept} value={dept}>{dept}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </>
+            )}
 
-          {/* 4. Tooth Selection & Chart (or Arch Selector for Sets) */}
-          {currentProduct.metric === 'set' || currentProduct.metric === 'arch' ? (
-            <div className="com-field">
-              <label className="com-label">Target Arch Selection</label>
-              <div className="com-arch-toggles">
-                <button
-                  type="button"
-                  className={`com-arch-btn ${selectedArches.includes('Upper') ? 'com-arch-btn--active' : ''}`}
-                  onClick={() => toggleArch('Upper')}
-                >
-                  <Check size={14} className="com-arch-icon" /> Upper Arch (Maxillary)
-                </button>
-                <button
-                  type="button"
-                  className={`com-arch-btn ${selectedArches.includes('Lower') ? 'com-arch-btn--active' : ''}`}
-                  onClick={() => toggleArch('Lower')}
-                >
-                  <Check size={14} className="com-arch-icon" /> Lower Arch (Mandibular)
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="com-field">
-              <label className="com-label">Interactive Quadrant Tooth Chart (1–8)</label>
-              <ToothChart
-                selectedTeeth={selectedTeeth}
-                onChange={setSelectedTeeth}
-                restorationType={restorationType}
-              />
-            </div>
-          )}
+            {(!isMobile || mobileStep === 2) && (
+              <>
+                {/* 4. Tooth Selection & Chart (or Arch Selector for Sets) */}
+                {currentProduct.metric === 'set' || currentProduct.metric === 'arch' ? (
+                  <div className="com-field">
+                    <label id="com-arch-label" htmlFor="com-arch-upper" className="com-label">Target Arch Selection</label>
+                    <div className="com-arch-toggles" role="group" aria-labelledby="com-arch-label">
+                      <button
+                        id="com-arch-upper"
+                        type="button"
+                        className={`com-arch-btn ${selectedArches.includes('Upper') ? 'com-arch-btn--active' : ''}`}
+                        onClick={() => toggleArch('Upper')}
+                      >
+                        <Check size={14} className="com-arch-icon" /> Upper Arch (Maxillary)
+                      </button>
+                      <button
+                        id="com-arch-lower"
+                        type="button"
+                        className={`com-arch-btn ${selectedArches.includes('Lower') ? 'com-arch-btn--active' : ''}`}
+                        onClick={() => toggleArch('Lower')}
+                      >
+                        <Check size={14} className="com-arch-icon" /> Lower Arch (Mandibular)
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="com-field">
+                    <label id="com-tooth-chart-label" htmlFor="com-tooth-chart" className="com-label">
+                      Interactive Quadrant Tooth Chart (1–8)
+                    </label>
+                    <div id="com-tooth-chart" role="group" aria-labelledby="com-tooth-chart-label">
+                      <ToothChart
+                        selectedTeeth={selectedTeeth}
+                        onChange={setSelectedTeeth}
+                        restorationType={restorationType}
+                      />
+                    </div>
+                  </div>
+                )}
 
-          {/* Clasp counter if Teeth Addition */}
-          {currentProduct.id === 'teeth_addition' && (
-            <div className="com-clasp-box">
-              <div className="com-clasp-info">
-                <span className="com-clasp-title">Additional Clasps</span>
-                <span className="com-clasp-desc">+₹100 per clasp added</span>
-              </div>
-              <div className="com-clasp-counter" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <TwentyFirstIconButton
-                  icon={Ico.minus(14)}
-                  title="Decrease Clasps"
-                  ariaLabel="Decrease Clasps"
-                  onClick={() => setClaspCount(c => Math.max(0, c - 1))}
-                  disabled={claspCount <= 0}
-                  size="sm"
-                  rounded="full"
-                  variant="secondary"
-                />
-                <span className="com-clasp-num" style={{ minWidth: '24px', textAlign: 'center', fontWeight: 700 }}>{claspCount}</span>
-                <TwentyFirstIconButton
-                  icon={Ico.plus(14)}
-                  title="Increase Clasps"
-                  ariaLabel="Increase Clasps"
-                  onClick={() => setClaspCount(c => c + 1)}
-                  size="sm"
-                  rounded="full"
-                  variant="secondary"
-                />
-              </div>
-            </div>
-          )}
+                {/* Clasp counter if Teeth Addition */}
+                {currentProduct.id === 'teeth_addition' && (
+                  <div className="com-clasp-box">
+                    <div className="com-clasp-info">
+                      <span className="com-clasp-title">Additional Clasps</span>
+                      <span className="com-clasp-desc">+₹100 per clasp added</span>
+                    </div>
+                    <div className="com-clasp-counter">
+                      <TwentyFirstIconButton
+                        icon={Ico.minus(14)}
+                        title="Decrease Clasps"
+                        ariaLabel="Decrease Clasps"
+                        onClick={() => setClaspCount(c => Math.max(0, c - 1))}
+                        disabled={claspCount <= 0}
+                        size="sm"
+                        rounded="full"
+                        variant="secondary"
+                      />
+                      <span className="com-clasp-num">{claspCount}</span>
+                      <TwentyFirstIconButton
+                        icon={Ico.plus(14)}
+                        title="Increase Clasps"
+                        ariaLabel="Increase Clasps"
+                        onClick={() => setClaspCount(c => c + 1)}
+                        size="sm"
+                        rounded="full"
+                        variant="secondary"
+                      />
+                    </div>
+                  </div>
+                )}
 
-          {/* 5. Order Amount */}
-          <div className="com-price-section">
-            <div className="com-price-header">
-              <label className="com-label" style={{ marginBottom: 0 }}>
-                Order Amount (₹)
-              </label>
-            </div>
+                {/* 5. Order Amount */}
+                <div className="com-price-section">
+                  <div className="com-price-header">
+                    <label htmlFor="com-order-amount" className="com-label" style={{ marginBottom: 0 }}>
+                      Order Amount (₹)
+                    </label>
+                  </div>
 
-            <div className="com-input-with-icon">
-              <span className="com-currency-sym">₹</span>
-              <input
-                type="number"
-                min="0"
-                step="any"
-                className="com-input com-price-input"
-                placeholder="0"
-                value={rawDisplay}
-                onChange={handleAmountChange}
-                required
-              />
-            </div>
+                  <div className="com-input-with-icon">
+                    <span className="com-currency-sym">₹</span>
+                    <input
+                      id="com-order-amount"
+                      type="number"
+                      min="0"
+                      step="any"
+                      className="com-input com-price-input"
+                      placeholder="0"
+                      value={rawDisplay}
+                      onChange={handleAmountChange}
+                      required
+                    />
+                  </div>
 
-            <p className="com-price-hint">
-              Catalog: {currentProduct.name} @ ₹{currentProduct.price.toLocaleString('en-IN')}/{currentProduct.metric}.
-              {currentProduct.metric === 'unit' && ` (${selectedTeeth.length || 1} unit(s))`}
-            </p>
-          </div>
+                  <p className="com-price-hint">
+                    Catalog: {currentProduct.name} @ ₹{currentProduct.price.toLocaleString('en-IN')}/{currentProduct.metric}.
+                    {currentProduct.metric === 'unit' && ` (${selectedTeeth.length || 1} unit(s))`}
+                  </p>
+                </div>
 
-          {/* 5b. Discount (Optional) */}
-          <div className="com-field">
-            <label className="com-label">Discount (Optional)</label>
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-              <div className="com-input-with-icon" style={{ flex: 1 }}>
-                <span className="com-currency-sym">{discountMode === 'flat' ? '₹' : '%'}</span>
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  className="com-input"
-                  placeholder={discountMode === 'flat' ? 'e.g. 500' : 'e.g. 15'}
-                  value={discount}
-                  onChange={e => setDiscount(e.target.value)}
-                />
-              </div>
-              <button
-                type="button"
-                className={`com-cat-tab ${discountMode === 'flat' ? 'com-cat-tab--active' : ''}`}
-                style={{ padding: '6px 12px', fontSize: '13px', whiteSpace: 'nowrap' }}
-                onClick={() => { setDiscountMode('flat'); setDiscount(''); }}
-              >
-                ₹ Flat
-              </button>
-              <button
-                type="button"
-                className={`com-cat-tab ${discountMode === 'percent' ? 'com-cat-tab--active' : ''}`}
-                style={{ padding: '6px 12px', fontSize: '13px', whiteSpace: 'nowrap' }}
-                onClick={() => { setDiscountMode('percent'); setDiscount(''); }}
-              >
-                % Percent
-              </button>
-            </div>
-            {discountFlat > 0 && (
-              <p className="com-price-hint" style={{ marginTop: '4px', color: '#d97706' }}>
-                Discount: ₹{discountFlat.toLocaleString('en-IN')} ({discountPercent}%) — Net: ₹{displayAmount.toLocaleString('en-IN')}
-              </p>
+                {/* 5b. Discount (Optional) */}
+                <div className="com-field">
+                  <label htmlFor="com-discount" className="com-label">Discount (Optional)</label>
+                  <div className="com-discount-row">
+                    <div className="com-input-with-icon com-discount-input-wrap">
+                      <span className="com-currency-sym">{discountMode === 'flat' ? '₹' : '%'}</span>
+                      <input
+                        id="com-discount"
+                        type="number"
+                        min="0"
+                        step="any"
+                        className="com-input"
+                        placeholder={discountMode === 'flat' ? 'e.g. 500' : 'e.g. 15'}
+                        value={discount}
+                        onChange={e => setDiscount(e.target.value)}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      className={`com-cat-tab com-discount-toggle ${discountMode === 'flat' ? 'com-cat-tab--active' : ''}`}
+                      onClick={() => { setDiscountMode('flat'); setDiscount(''); }}
+                    >
+                      ₹ Flat
+                    </button>
+                    <button
+                      type="button"
+                      className={`com-cat-tab com-discount-toggle ${discountMode === 'percent' ? 'com-cat-tab--active' : ''}`}
+                      onClick={() => { setDiscountMode('percent'); setDiscount(''); }}
+                    >
+                      % Percent
+                    </button>
+                  </div>
+                  {discountFlat > 0 && (
+                    <p className="com-price-hint com-discount-summary">
+                      Discount: ₹{discountFlat.toLocaleString('en-IN')} ({discountPercent}%) — Net: ₹{displayAmount.toLocaleString('en-IN')}
+                    </p>
+                  )}
+                </div>
+
+                {/* 6. Priority & Due Date */}
+                <div className="com-grid-2">
+                  <div className="com-field">
+                    <label htmlFor="com-priority" className="com-label">Priority</label>
+                    <select
+                      id="com-priority"
+                      className="com-select"
+                      value={priority}
+                      onChange={e => setPriority(e.target.value)}
+                    >
+                      {PRIORITIES.map(p => (
+                        <option key={p} value={p}>{p}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="com-field">
+                    <label htmlFor="com-due-date" className="com-label">Due Date</label>
+                    <div className="com-input-with-icon">
+                      <Calendar size={15} className="com-icon-prefix" />
+                      <input
+                        id="com-due-date"
+                        type="date"
+                        className="com-input"
+                        placeholder="Select Due Date"
+                        data-empty={!dueDate}
+                        onClick={safeShowPicker}
+                        value={dueDate}
+                        onChange={e => setDueDate(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 7. Clinical Notes */}
+                <div className="com-field">
+                  <label htmlFor="com-notes" className="com-label">Clinical Notes (Optional)</label>
+                  <textarea
+                    id="com-notes"
+                    className="com-textarea"
+                    rows={2}
+                    placeholder="Shade (e.g. A2, B1), preparation details, clinical instructions..."
+                    value={notes}
+                    onChange={e => setNotes(e.target.value)}
+                  />
+                </div>
+              </>
             )}
           </div>
 
-          {/* 6. Priority & Due Date */}
-          <div className="com-grid-2">
-            <div className="com-field">
-              <label className="com-label">Priority</label>
-              <select
-                className="com-select"
-                value={priority}
-                onChange={e => setPriority(e.target.value)}
-              >
-                {PRIORITIES.map(p => (
-                  <option key={p} value={p}>{p}</option>
-                ))}
-              </select>
-            </div>
-
-            <div className="com-field">
-              <label className="com-label">Due Date</label>
-              <div className="com-input-with-icon">
-                <Calendar size={15} className="com-icon-prefix" />
-                <input
-                  type="date"
-                  className="com-input"
-                  placeholder="Select Due Date"
-                  data-empty={!dueDate}
-                  onClick={safeShowPicker}
-                  value={dueDate}
-                  onChange={e => setDueDate(e.target.value)}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* 7. Clinical Notes */}
-          <div className="com-field">
-            <label className="com-label">Clinical Notes (Optional)</label>
-            <textarea
-              className="com-textarea"
-              rows={2}
-              placeholder="Shade (e.g. A2, B1), preparation details, clinical instructions..."
-              value={notes}
-              onChange={e => setNotes(e.target.value)}
-            />
-          </div>
-        </div>
-
-        {/* Actions */}
-        <div className="com-actions">
-            <button
-              type="button"
-              className="com-cancel-btn"
-              onClick={onClose}
-              disabled={isSubmitting}
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="com-submit-btn"
-              disabled={isSubmitting || !patientName.trim()}
-            >
-              {isSubmitting ? (
-                <span className="com-spinner" />
-              ) : (
-                <>Create Order (₹{Number(displayAmount || 0).toLocaleString('en-IN')})</>
-              )}
-            </button>
+          {/* Actions */}
+          <div className="com-actions">
+            {isMobile && mobileStep === 1 ? (
+              <>
+                <button
+                  type="button"
+                  className="com-cancel-btn"
+                  onClick={onClose}
+                  disabled={isSubmitting}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="com-submit-btn com-next-btn"
+                  disabled={!canProceedStep1}
+                  onClick={() => setMobileStep(2)}
+                >
+                  <span>Next: Select Teeth & Billing</span>
+                  <ChevronRight size={16} />
+                </button>
+              </>
+            ) : (
+              <>
+                {isMobile ? (
+                  <button
+                    type="button"
+                    className="com-cancel-btn com-back-btn"
+                    onClick={() => setMobileStep(1)}
+                    disabled={isSubmitting}
+                  >
+                    <ChevronLeft size={16} />
+                    <span>Back</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="com-cancel-btn"
+                    onClick={onClose}
+                    disabled={isSubmitting}
+                  >
+                    Cancel
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  className="com-submit-btn"
+                  disabled={isSubmitting || !canProceedStep1}
+                >
+                  {isSubmitting ? (
+                    <span className="com-spinner" />
+                  ) : (
+                    <>Create Order (₹{Number(displayAmount || 0).toLocaleString('en-IN')})</>
+                  )}
+                </button>
+              </>
+            )}
           </div>
         </form>
       </div>

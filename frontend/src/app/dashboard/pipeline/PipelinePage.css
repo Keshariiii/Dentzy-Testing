@@ -10,6 +10,7 @@
   min-height: 100vh;
   min-height: 100dvh;
   width: 100%;
+  overflow-x: clip;
   background: var(--dz-color-bg-page, #f4f7f5);
   font-family: var(--dz-font-family, 'Inter', system-ui, sans-serif);
   color: var(--dz-color-text-primary, #1e2824);
@@ -70,6 +71,7 @@
   margin: 0 auto;
   padding: 24px 32px 60px;
   width: 100%;
+  box-sizing: border-box;
 }
 
 /* ── Page header ─────────────────────────────────────────────────── */
@@ -115,7 +117,7 @@
 
 .plp-subtitle {
   font-size: 0.84rem;
-  color: #8aa59d;
+  color: #4a7060;
   margin: 0;
 }
 
@@ -210,6 +212,7 @@
 /* ── Card (full-width horizontal bar) ────────────────────────────── */
 .plp-card {
   width: 100%;
+  box-sizing: border-box;
   background: #fff;
   border-radius: 16px;
   padding: 22px 26px;
@@ -273,12 +276,12 @@
 .plp-card-id {
   font-size: 0.78rem;
   font-weight: 700;
-  font-family: 'SF Mono', 'Fira Code', monospace;
+  font-family: var(--dz-font-family);
   color: var(--dz-color-primary-accent, #1e5038);
   background: var(--dz-color-surface-tint);
   padding: 3px 10px;
   border-radius: 6px;
-  letter-spacing: 0.3px;
+  letter-spacing: 0.04em;
   flex-shrink: 0;
 }
 
@@ -294,7 +297,7 @@
   align-items: center;
   gap: 4px;
   font-size: 0.75rem;
-  color: #8aa59d;
+  color: #4a7060;
   flex-wrap: wrap;
 }
 
@@ -320,7 +323,7 @@
   font-size: 0.74rem;
   font-weight: 600;
   color: var(--dz-color-primary-accent, #1e5038);
-  opacity: 0.5;
+  opacity: 0.85;
   transition: opacity 0.2s, gap 0.2s;
   white-space: nowrap;
 }
@@ -371,7 +374,7 @@
 
 .plp-empty-sub {
   font-size: 0.82rem;
-  color: #8aa59d;
+  color: #4a7060;
   margin: 0;
   max-width: 360px;
   margin-inline: auto;
@@ -417,7 +420,7 @@
 
   /* Container */
   .plp-container {
-    padding: 16px 16px 80px;
+    padding: 16px 16px calc(32px + env(safe-area-inset-bottom, 0px));
   }
 
   .plp-title {
@@ -425,7 +428,7 @@
   }
 
   .plp-subtitle {
-    font-size: 0.78rem;
+    font-size: 0.875rem;
   }
 
   .plp-list {
@@ -448,7 +451,7 @@
   }
 
   .plp-card-patient {
-    font-size: 0.86rem;
+    font-size: 0.92rem;
   }
 
   .plp-card-actions {
@@ -456,14 +459,24 @@
     justify-content: space-between;
   }
 
+  .plp-view-detail {
+    opacity: 1;
+  }
+
   .plp-filter-tab {
-    padding: 6px 14px;
-    font-size: 0.74rem;
+    min-height: 44px;
+    padding: 8px 16px;
+    font-size: 0.875rem;
+  }
+
+  .plp-error button {
+    min-height: 44px;
   }
 
   .plp-back-btn {
-    font-size: 0.78rem;
-    padding: 5px 12px 5px 8px;
+    min-height: 44px;
+    font-size: 0.875rem;
+    padding: 8px 14px 8px 10px;
     margin-bottom: 14px;
   }
 }
