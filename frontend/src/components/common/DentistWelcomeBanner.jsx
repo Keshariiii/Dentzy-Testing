@@ -1,6 +1,6 @@
 'use client';
 import React from 'react';
-import { Sparkles, ArrowRight, UserCheck, FilePlus2, Activity } from 'lucide-react';
+import { Sparkles, ArrowRight } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { formatDoctorName } from '../../utils/format';
 
@@ -21,81 +21,85 @@ export function DentistWelcomeBanner({
   onNavigateOrders,
   className,
 }) {
+  const stepBaseClass =
+    'flex items-center gap-2.5 p-3 rounded-xl bg-white border border-[#e2ece6] text-left w-full min-h-[44px] transition-colors duration-150';
+  const stepInteractiveClass =
+    'cursor-pointer hover:bg-[#f8faf9] hover:border-[#1e5038]/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1e5038]/40';
+
   return (
     <div
       className={cn(
         'relative overflow-hidden rounded-2xl p-4 sm:p-5 mb-5',
-        'bg-white/70 backdrop-blur-md',
-        'border border-[#708c80]/15 shadow-sm',
+        'bg-white border border-[#e2ece6] shadow-sm',
         className,
       )}
     >
       <div className="flex items-start justify-between gap-3 mb-2">
         <div className="flex items-center gap-2">
-          <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-primary/15 text-primary-dark">
+          <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#e8f5ee] text-[#1e5038]">
             <Sparkles size={18} />
           </div>
-          <h3 className="text-base sm:text-lg font-bold text-dark tracking-tight m-0">
+          <h3 className="text-base sm:text-lg font-bold text-[#1e2824] tracking-tight m-0">
             Welcome, {formatDoctorName(userName)}!
           </h3>
         </div>
       </div>
 
-      <p className="text-xs sm:text-sm text-charcoal/70 mb-3.5 leading-relaxed">
+      <p className="text-xs sm:text-sm text-[#4a7060] mb-3.5 leading-relaxed">
         Your clinical account is active. Here is how to get started with Dentzy:
       </p>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
         {/* Step 1 */}
-        <div
+        <button
+          type="button"
           onClick={onNavigateProfile}
-          className={cn(
-            'flex items-center gap-2.5 p-2.5 rounded-xl bg-white/70 border border-primary/15',
-            'transition-all duration-150',
-            onNavigateProfile && 'cursor-pointer hover:bg-white hover:border-primary/40 hover:shadow-xs',
-          )}
+          disabled={!onNavigateProfile}
+          style={{ textAlign: 'left', width: '100%' }}
+          className={cn(stepBaseClass, onNavigateProfile && stepInteractiveClass)}
         >
-          <div className="flex items-center justify-center w-7 h-7 rounded-full bg-primary/10 text-primary-dark font-bold text-xs flex-shrink-0">
+          <div className="flex items-center justify-center w-7 h-7 rounded-full bg-[#e8f5ee] text-[#1e5038] font-bold text-xs flex-shrink-0">
             1
           </div>
           <div className="flex-1 min-w-0">
-            <div className="text-xs font-semibold text-dark flex items-center gap-1">
+            <div className="text-xs font-semibold text-[#1e2824] flex items-center gap-1">
               <span>Complete Profile</span>
-              {onNavigateProfile && <ArrowRight size={11} className="opacity-50" />}
+              {onNavigateProfile && <ArrowRight size={12} className="text-[#4a7060] flex-shrink-0" />}
             </div>
-            <div className="text-[11px] text-charcoal/60 truncate">Clinic & contact details</div>
+            <div className="text-xs text-[#4a7060] leading-snug">Clinic & contact details</div>
           </div>
-        </div>
+        </button>
 
         {/* Step 2 */}
-        <div
+        <button
+          type="button"
           onClick={onNavigateOrders}
-          className={cn(
-            'flex items-center gap-2.5 p-2.5 rounded-xl bg-white/70 border border-primary/15',
-            'transition-all duration-150',
-            onNavigateOrders && 'cursor-pointer hover:bg-white hover:border-primary/40 hover:shadow-xs',
-          )}
+          disabled={!onNavigateOrders}
+          style={{ textAlign: 'left', width: '100%' }}
+          className={cn(stepBaseClass, onNavigateOrders && stepInteractiveClass)}
         >
-          <div className="flex items-center justify-center w-7 h-7 rounded-full bg-primary/10 text-primary-dark font-bold text-xs flex-shrink-0">
+          <div className="flex items-center justify-center w-7 h-7 rounded-full bg-[#e8f5ee] text-[#1e5038] font-bold text-xs flex-shrink-0">
             2
           </div>
           <div className="flex-1 min-w-0">
-            <div className="text-xs font-semibold text-dark flex items-center gap-1">
-              <span>Submit First Case</span>
-              {onNavigateOrders && <ArrowRight size={11} className="opacity-50" />}
+            <div className="text-xs font-semibold text-[#1e2824] flex items-center gap-1">
+              <span>Send Prescription Slip or WhatsApp Scan</span>
+              {onNavigateOrders && <ArrowRight size={12} className="text-[#4a7060] flex-shrink-0" />}
             </div>
-            <div className="text-[11px] text-charcoal/60 truncate">Prescription & STL files</div>
+            <div className="text-xs text-[#4a7060] leading-snug">
+              Hand physical slips to pickup staff or WhatsApp .stl scans (+91 9503668112)
+            </div>
           </div>
-        </div>
+        </button>
 
         {/* Step 3 */}
-        <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white/70 border border-primary/15">
-          <div className="flex items-center justify-center w-7 h-7 rounded-full bg-primary/10 text-primary-dark font-bold text-xs flex-shrink-0">
+        <div className={stepBaseClass}>
+          <div className="flex items-center justify-center w-7 h-7 rounded-full bg-[#e8f5ee] text-[#1e5038] font-bold text-xs flex-shrink-0">
             3
           </div>
           <div className="flex-1 min-w-0">
-            <div className="text-xs font-semibold text-dark">Track Production</div>
-            <div className="text-[11px] text-charcoal/60 truncate">Live QC & dispatch stages</div>
+            <div className="text-xs font-semibold text-[#1e2824]">Track Production</div>
+            <div className="text-xs text-[#4a7060] leading-snug">Live QC & dispatch stages</div>
           </div>
         </div>
       </div>

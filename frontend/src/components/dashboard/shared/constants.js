@@ -10,7 +10,7 @@ export const TICKER_MESSAGES = [
   'Welcome to Dentzy Clinical Lab Portal',
   'Standard turnaround: 5-7 working days  |  Rush: 2-3 working days',
   'New: Zirconia monolithic crowns with multi-shade gradients now available',
-  'Submit STL files for faster digital impression processing',
+  'Physical slips collected at clinic pickup — share digital scans via WhatsApp Lab Desk',
   'Invoices are generated upon case dispatch — check the Payments tab',
   'All cases backed by the Dentzy 5-10 Years Quality Guarantee',
   'Lab support: Mon-Sat, 9 AM to 7 PM IST',
