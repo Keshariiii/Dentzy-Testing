@@ -8,11 +8,13 @@ import { TwentyFirstBottomNav } from '../../components/ui/twentyfirst-bottom-nav
 import StaffNoticeBar from '../../components/common/StaffNoticeBar';
 import StaffSettingsView from '../common/StaffSettingsView';
 import { StaffRowSkeleton } from '../../components/SkeletonBlocks';
-import TwentyFirstIconButton from '../../components/ui/twentyfirst-icon-button';
 import { DentzyRowCard, DentzyCaseChip, DentzyStatusPill } from '../../components/common/DentzyCard';
 import DentzySearchBar from '../../components/common/DentzySearchBar';
 import PortalNavbar from '../../components/common/PortalNavbar';
 import PortalSidebar from '../../components/common/PortalSidebar';
+import MobileHeader from '../../components/mobile/MobileHeader';
+import useIsMobile from '../../hooks/useIsMobile';
+import useDashboardUrlState from '../../hooks/useDashboardUrlState';
 import { parseTeeth } from '../../utils/teeth';
 import { formatDate, formatDoctorName } from '../../utils/format';
 import '../StaffDashboard.css';
@@ -39,9 +41,11 @@ function formatTime(dateStr) {
 export default function DeliveryStaffDashboard() {
   const { authFetch, STAFF_API, staff, staffLogout } = useStaffAuth();
   const { showToast } = useToast();
+  const isMobile = useIsMobile();
   const apiBase = STAFF_API || '/api/staff';
 
-  const [activeTab, setActiveTab] = useState('delivery');
+  const [rawActiveTab, setActiveTab] = useDashboardUrlState('tab', 'delivery');
+  const activeTab = rawActiveTab === 'profile' ? 'profile' : 'delivery';
   const [profileResetTick, setProfileResetTick] = useState(0);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [filterType, setFilterType] = useState('pending'); // 'pending' | 'completed'
@@ -139,7 +143,7 @@ export default function DeliveryStaffDashboard() {
         address.includes(q)
       );
     });
-  }, [deliveries, filterType, pendingDeliveries, completedDeliveries, searchQuery]);
+  }, [filterType, pendingDeliveries, completedDeliveries, searchQuery]);
 
   // ── Mobile Bottom Navigation Items ────────────────────────────────────────
   const mobileNavItems = useMemo(
@@ -178,7 +182,7 @@ export default function DeliveryStaffDashboard() {
         },
       },
     ],
-    [pendingDeliveries.length]
+    [pendingDeliveries.length, setActiveTab]
   );
 
   const staffUser = {
@@ -194,29 +198,59 @@ export default function DeliveryStaffDashboard() {
 
   return (
     <div className="sd-shell">
-      {/* ── Unified Top Navbar ────────────────────────────────────────── */}
-      <PortalNavbar
-        onToggleSidebar={() => setSidebarOpen(v => !v)}
-        sidebarOpen={sidebarOpen}
-        portalTitle="Delivery & Logistics"
-        portalBadge="Logistics Portal"
-        user={staffUser}
-        onLogout={staffLogout}
-      />
+      {/* ── Mobile Header (<768px) or Unified Desktop Navbar + Sidebar ── */}
+      {isMobile ? (
+        <MobileHeader
+          title="Delivery & Logistics"
+          showLogin={false}
+          onLogoClick={() => setActiveTab('delivery')}
+          onAvatarClick={() => {
+            setActiveTab('profile');
+            setProfileResetTick((t) => t + 1);
+          }}
+          rightElement={
+            <button
+              type="button"
+              className="dz-avatar dz-avatar--sm"
+              onClick={() => {
+                setActiveTab('profile');
+                setProfileResetTick((t) => t + 1);
+              }}
+              aria-label="My Profile"
+              title="My Profile"
+              style={{ cursor: 'pointer', minWidth: '44px', minHeight: '44px' }}
+            >
+              {staffUser.avatar}
+            </button>
+          }
+        />
+      ) : (
+        <>
+          {/* ── Unified Top Navbar ────────────────────────────────────────── */}
+          <PortalNavbar
+            onToggleSidebar={() => setSidebarOpen(v => !v)}
+            sidebarOpen={sidebarOpen}
+            portalTitle="Delivery & Logistics"
+            portalBadge="Logistics Portal"
+            user={staffUser}
+            onLogout={staffLogout}
+          />
 
-      {/* ── Unified Sidebar ───────────────────────────────────────────── */}
-      <PortalSidebar
-        isOpen={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-        items={deliveryNavItems}
-        activeKey={activeTab}
-        user={staffUser}
-        onLogout={staffLogout}
-        logoutId="delivery-logout-btn"
-      />
+          {/* ── Unified Sidebar ───────────────────────────────────────────── */}
+          <PortalSidebar
+            isOpen={sidebarOpen}
+            onClose={() => setSidebarOpen(false)}
+            items={deliveryNavItems}
+            activeKey={activeTab}
+            user={staffUser}
+            onLogout={staffLogout}
+            logoutId="delivery-logout-btn"
+          />
+        </>
+      )}
 
       {/* ── Main Content Area ─────────────────────────────────────────────── */}
-      <main className="sd-main" style={{ maxWidth: '1200px', margin: '0 auto', width: '100%', padding: '16px' }}>
+      <main className="sd-main" style={{ maxWidth: '1200px' }}>
         {activeTab === 'profile' ? (
           <StaffSettingsView resetTick={profileResetTick} />
         ) : (
@@ -226,7 +260,7 @@ export default function DeliveryStaffDashboard() {
             <div className="sd-section-header" style={{ flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
               <div>
                 <h2 className="sd-section-title" style={{ margin: 0 }}>Dispatch Queue</h2>
-                <div style={{ fontSize: '0.8rem', color: '#527264', marginTop: '2px' }}>
+                <div style={{ fontSize: '0.8rem', color: '#4a7060', marginTop: '2px' }}>
                   {pendingDeliveries.length} pending pickup/dispatch · {completedDeliveries.length} delivered
                 </div>
               </div>
@@ -238,7 +272,7 @@ export default function DeliveryStaffDashboard() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onClear={() => setSearchQuery('')}
-                  style={{ minWidth: '240px' }}
+                  style={{ minWidth: 0, flex: '1 1 220px' }}
                 />
 
                 {/* Filter Pills: Pending vs Completed */}
@@ -247,7 +281,7 @@ export default function DeliveryStaffDashboard() {
                     type="button"
                     className={`sd-filter-btn ${filterType === 'pending' ? 'sd-filter-btn--active' : ''}`}
                     onClick={() => setFilterType('pending')}
-                    style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+                    style={{ display: 'flex', alignItems: 'center', gap: '6px', minHeight: '44px' }}
                   >
                     <span>Pending Deliveries</span>
                     <span
@@ -256,8 +290,8 @@ export default function DeliveryStaffDashboard() {
                         borderRadius: '10px',
                         fontSize: '0.72rem',
                         fontWeight: 700,
-                        background: filterType === 'pending' ? 'rgba(255,255,255,0.3)' : '#e2ece6',
-                        color: filterType === 'pending' ? '#fff' : '#1e5038',
+                        background: filterType === 'pending' ? '#e8f5ee' : '#e2ece6',
+                        color: '#1e5038',
                       }}
                     >
                       {pendingDeliveries.length}
@@ -267,7 +301,7 @@ export default function DeliveryStaffDashboard() {
                     type="button"
                     className={`sd-filter-btn ${filterType === 'completed' ? 'sd-filter-btn--active' : ''}`}
                     onClick={() => setFilterType('completed')}
-                    style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+                    style={{ display: 'flex', alignItems: 'center', gap: '6px', minHeight: '44px' }}
                   >
                     <span>Completed</span>
                     <span
@@ -276,8 +310,8 @@ export default function DeliveryStaffDashboard() {
                         borderRadius: '10px',
                         fontSize: '0.72rem',
                         fontWeight: 700,
-                        background: filterType === 'completed' ? 'rgba(255,255,255,0.3)' : '#e2ece6',
-                        color: filterType === 'completed' ? '#fff' : '#1e5038',
+                        background: filterType === 'completed' ? '#e8f5ee' : '#e2ece6',
+                        color: '#1e5038',
                       }}
                     >
                       {completedDeliveries.length}
@@ -305,10 +339,10 @@ export default function DeliveryStaffDashboard() {
                 <div style={{ display: 'inline-flex', padding: '16px', borderRadius: '50%', background: '#eef5f1', color: '#1e5038', marginBottom: '12px' }}>
                   {Ico.map(36)}
                 </div>
-                <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#1e2924', margin: '0 0 6px 0' }}>
+                <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#1e2824', margin: '0 0 6px 0' }}>
                   {searchQuery ? 'No matching deliveries' : filterType === 'pending' ? 'No pending deliveries' : 'No completed deliveries'}
                 </h3>
-                <p style={{ fontSize: '0.82rem', color: '#64748b', margin: 0 }}>
+                <p style={{ fontSize: '0.875rem', color: '#6b7280', margin: 0 }}>
                   {searchQuery
                     ? 'Try adjusting your search criteria.'
                     : filterType === 'pending'
@@ -338,6 +372,16 @@ export default function DeliveryStaffDashboard() {
                     ? `Due ${formatDate(delivery.dueDate)}`
                     : undefined;
 
+                  const statusPill = isDelivered ? (
+                    <DentzyStatusPill type="workflow" status="Completed" label="Delivered" />
+                  ) : isDispatched ? (
+                    <DentzyStatusPill type="workflow" status="dispatched" label="Out for Delivery" />
+                  ) : isQCReady ? (
+                    <DentzyStatusPill type="workflow" status="qc" label="QC Passed · Ready" />
+                  ) : (
+                    <DentzyStatusPill type="workflow" status={delivery.stage || 'Pending'} label={delivery.deliveryStatus || 'Pending'} />
+                  );
+
                   return (
                     <DentzyRowCard
                       key={orderId}
@@ -352,7 +396,7 @@ export default function DeliveryStaffDashboard() {
                       subtitle={`${dentistName} · ${delivery.patientName || 'Unnamed Patient'} · ${delivery.serviceType || 'Dental Case'}${teeth.length > 0 ? ` (${teeth.length}u)` : ''} · ${address}`}
                       dateIcon={dateLabel ? Ico.calendar(11) : undefined}
                       dateText={dateLabel}
-                      rightPills={<DentzyStatusPill type="workflow" status="qc" label="QC Passed" />}
+                      rightPills={statusPill}
                       actions={
                         (phone || !isDelivered) ? (
                           <>
@@ -366,10 +410,12 @@ export default function DeliveryStaffDashboard() {
                                   background: '#1e5038',
                                   color: '#ffffff',
                                   textDecoration: 'none',
-                                  padding: '6px 12px',
+                                  padding: '8px 12px',
+                                  minHeight: '44px',
                                   borderRadius: '8px',
-                                  fontSize: '0.78rem',
+                                  fontSize: '0.8rem',
                                   fontWeight: 700,
+                                  boxSizing: 'border-box',
                                 }}
                                 title="Call clinic contact number"
                               >
@@ -388,7 +434,8 @@ export default function DeliveryStaffDashboard() {
                                   border: 'none',
                                   borderRadius: '10px',
                                   padding: '8px 14px',
-                                  fontSize: '0.8rem',
+                                  minHeight: '44px',
+                                  fontSize: '0.82rem',
                                   fontWeight: 700,
                                   cursor: isUpdating ? 'wait' : 'pointer',
                                   display: 'inline-flex',
@@ -412,7 +459,8 @@ export default function DeliveryStaffDashboard() {
                                   border: 'none',
                                   borderRadius: '10px',
                                   padding: '8px 14px',
-                                  fontSize: '0.8rem',
+                                  minHeight: '44px',
+                                  fontSize: '0.82rem',
                                   fontWeight: 700,
                                   cursor: isUpdating ? 'wait' : 'pointer',
                                   display: 'inline-flex',

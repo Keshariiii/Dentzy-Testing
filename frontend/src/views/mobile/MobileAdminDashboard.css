@@ -20,7 +20,11 @@
   flex: 1;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: 0 16px calc(84px + env(safe-area-inset-bottom, 0px));
+  padding: 0 16px calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
+.ma-main--batch-active {
+  padding-bottom: calc(168px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ── Greeting ───────────────────────────────── */
@@ -49,15 +53,17 @@
 }
 
 .ma-date {
-  font-size: 0.68rem;
-  color: var(--dz-color-text-light);
+  font-size: 0.72rem;
+  color: #6b7280;
   margin: 2px 0 0;
 }
 
 .ma-logout-btn {
   margin-left: auto;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   border: 1.5px solid var(--dz-color-error-bg);
   border-radius: 10px;
   background: none;
@@ -153,8 +159,8 @@
 }
 
 .ma-notif-body span {
-  font-size: 0.68rem;
-  color: #475569;
+  font-size: 0.72rem;
+  color: #4a7060;
   display: block;
   white-space: nowrap;
   overflow: hidden;
@@ -164,9 +170,14 @@
 .ma-notif-close {
   border: none;
   background: none;
-  color: var(--dz-color-text-light);
+  color: #4a7060;
   cursor: pointer;
   padding: 4px;
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
 }
 
@@ -193,11 +204,12 @@
   align-items: center;
   gap: 5px;
   padding: 7px 14px;
-  border: 1.5px solid var(--dz-color-border);
+  min-height: 44px;
+  border: 1.5px solid var(--dz-color-border-mint);
   border-radius: 20px;
   background: #fff;
-  color: var(--dz-color-text-muted);
-  font-size: 0.72rem;
+  color: #4a7060;
+  font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -230,13 +242,14 @@
 }
 
 .ma-sort-select {
-  padding: 6px 10px;
-  border: 1.5px solid var(--dz-color-border);
+  padding: 8px 12px;
+  min-height: 44px;
+  border: 1.5px solid var(--dz-color-border-mint);
   border-radius: 10px;
   background: #fff;
-  font-size: 0.72rem;
+  font-size: 1rem;
   font-family: inherit;
-  color: var(--dz-color-text-muted);
+  color: #1e2824;
   cursor: pointer;
   -webkit-appearance: none;
   -moz-appearance: none;
@@ -252,13 +265,19 @@
 
 .ma-user-card {
   background: #fff;
-  border-radius: 12px;
+  border-radius: 14px;
   padding: 12px 14px;
-  box-shadow: 0 2px 8px -1px rgba(0, 0, 0, 0.05);
-  border: 1px solid #f1f5f9;
+  box-shadow: 0 1px 3px rgba(26, 48, 40, 0.04);
+  border: 1px solid #e2ece6;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ma-user-card:focus-visible,
+.ma-card:focus-visible {
+  outline: 2px solid #1e5038;
+  outline-offset: 2px;
 }
 
 .ma-user-card:active {
@@ -288,8 +307,8 @@
 
 .ma-uc-email {
   display: block;
-  font-size: 0.68rem;
-  color: var(--dz-color-text-muted);
+  font-size: 0.78rem;
+  color: #4a7060;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -299,8 +318,8 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 0.62rem;
-  color: var(--dz-color-text-light);
+  font-size: 0.72rem;
+  color: #6b7280;
   margin-top: 3px;
 }
 
@@ -311,16 +330,16 @@
   gap: 6px;
   padding: 8px 10px;
   border-radius: 10px;
-  background: #f8fafc;
+  background: #f8faf9;
   margin-bottom: 10px;
-  color: var(--dz-color-text-muted);
-  font-size: 0.72rem;
+  color: #4a7060;
+  font-size: 0.75rem;
 }
 
 .ma-pw-value {
   flex: 1;
   font-family: var(--dz-font-family-mono, 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--color-charcoal, var(--dz-color-charcoal));
   letter-spacing: 0.05em;
 }
@@ -328,10 +347,14 @@
 .ma-pw-toggle {
   border: none;
   background: none;
-  color: var(--dz-color-text-light);
+  color: #4a7060;
   cursor: pointer;
   padding: 2px;
+  min-width: 44px;
+  min-height: 44px;
   display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 /* ── Action Buttons ─────────────────────────── */
@@ -342,10 +365,11 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  padding: 7px 12px;
+  padding: 8px 14px;
+  min-height: 44px;
   border: none;
   border-radius: 10px;
-  font-size: 0.68rem;
+  font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
   font-family: inherit;
@@ -380,7 +404,7 @@
 .ma-skeleton-card {
   height: 120px;
   border-radius: 16px;
-  background: linear-gradient(90deg, #f1f5f9 25%, var(--dz-color-border) 50%, #f1f5f9 75%);
+  background: linear-gradient(90deg, #e8f0eb 25%, #f0f5f2 50%, #e8f0eb 75%);
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite;
 }
@@ -391,14 +415,14 @@
   flex-direction: column;
   align-items: center;
   padding: 48px 16px;
-  color: #cbd5e1;
+  color: #4a7060;
   text-align: center;
 }
 
 .ma-empty p {
   margin: 12px 0 0;
-  font-size: 0.85rem;
-  color: var(--dz-color-text-light);
+  font-size: 0.875rem;
+  color: #4a7060;
   font-weight: 600;
 }
 
@@ -422,10 +446,13 @@
 .ma-card-action-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 7px 14px;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  min-height: 44px;
+  min-width: 44px;
   border: 1.5px solid transparent;
-  border-radius: 8px;
+  border-radius: 10px;
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
@@ -433,19 +460,21 @@
   white-space: nowrap;
 }
 
-.ma-action-approve { background: #ecfdf5; color: #16a34a; border-color: #bbf7d0; }
-.ma-action-approve:active { background: #16a34a; color: #fff; }
+.ma-action-approve { background: #e8f5ee; color: #1e5038; border-color: #c2dcd0; }
+.ma-action-approve:active { background: #1e5038; color: #fff; }
 
-.ma-action-reject { background: #fefce8; color: #ca8a04; border-color: #fde68a; }
-.ma-action-reject:active { background: #ca8a04; color: #fff; }
+.ma-action-reject { background: #ffffff; color: #92400e; border-color: #d97706; border-radius: 9999px; }
+.ma-action-reject:active { background: #fef3c7; color: #92400e; }
 
-.ma-action-delete { background: #fef2f2; color: #EF4444; border-color: rgba(239, 68, 68, 0.35); padding: 7px 10px; }
-.ma-action-delete:active { background: #EF4444; color: #fff; }
+.ma-action-delete { background: #fef2f2; color: #b91c1c; border-color: #fecaca; padding: 8px 14px; margin-left: auto; }
+.ma-action-delete:active { background: #dc2626; color: #fff; }
 
 /* ── Refresh Button ────────────────────────────── */
 .ma-refresh-btn {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   border: 1.5px solid var(--dz-color-border-mint);
   border-radius: 10px;
   background: #fff;
@@ -472,10 +501,10 @@
 
 .ma-card {
   background: #fff;
-  border-radius: 12px;
+  border-radius: 14px;
   padding: 12px 14px;
-  box-shadow: 0 2px 8px -1px rgba(0, 0, 0, 0.05);
-  border: 1px solid #f1f5f9;
+  box-shadow: 0 1px 3px rgba(26, 48, 40, 0.04);
+  border: 1px solid #e2ece6;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -506,8 +535,8 @@
 }
 
 .ma-card-sub {
-  font-size: 0.76rem;
-  color: var(--dz-color-text-muted);
+  font-size: 0.78rem;
+  color: #4a7060;
   margin-top: 2px;
 }
 
@@ -533,9 +562,9 @@
 }
 
 .ma-ref-line {
-  font-size: 0.72rem;
-  color: var(--dz-color-text-muted);
-  background: #f8fafc;
+  font-size: 0.75rem;
+  color: #4a7060;
+  background: #f8faf9;
   padding: 2px 8px;
   border-radius: 6px;
   display: inline-block;
@@ -545,8 +574,8 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 0.68rem;
-  color: var(--dz-color-text-light);
+  font-size: 0.72rem;
+  color: #6b7280;
 }
 
 /* ── Status & Payment Pills ─────────────────────── */
@@ -627,10 +656,11 @@
 
 .ma-modal-field input {
   width: 100%;
+  min-height: 44px;
   padding: 10px 12px;
   border: 1.5px solid var(--dz-color-border-mint);
   border-radius: 10px;
-  font-size: 0.9rem;
+  font-size: 1rem;
   font-family: inherit;
   color: var(--dz-color-charcoal);
   background: #fff;
@@ -660,11 +690,12 @@
 
 .ma-modal-btn-cancel {
   flex: 1;
+  min-height: 44px;
   padding: 12px;
   border: 1.5px solid var(--dz-color-border-mint);
   border-radius: 10px;
   background: #fff;
-  color: var(--dz-color-text-muted);
+  color: #4a7060;
   font-size: 0.88rem;
   font-weight: 600;
   cursor: pointer;
@@ -672,6 +703,7 @@
 
 .ma-modal-btn-confirm {
   flex: 2;
+  min-height: 44px;
   padding: 12px;
   border: none;
   border-radius: 10px;

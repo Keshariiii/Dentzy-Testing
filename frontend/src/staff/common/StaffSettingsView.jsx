@@ -276,7 +276,7 @@ export default function StaffSettingsView({ resetTick = 0 }) {
             <h3 style={{ fontSize: '1.125rem', fontWeight: 700, color: '#1a3028', margin: 0, lineHeight: 1.3 }}>
               {staff?.displayName || staff?.username || 'Staff Member'}
             </h3>
-            <p style={{ fontSize: '0.85rem', color: '#64748b', margin: '2px 0 0 0' }}>
+            <p style={{ fontSize: '0.85rem', color: '#6b7280', margin: '2px 0 0 0' }}>
               {staff?.email || staff?.username ? `@${staff.username}` : 'Dentzy Staff Portal'}
             </p>
           </div>
@@ -300,7 +300,7 @@ export default function StaffSettingsView({ resetTick = 0 }) {
           >
             {/* Employee ID */}
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.75rem', fontWeight: 600, color: '#708c80' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.75rem', fontWeight: 600, color: '#4a7060' }}>
                 <span style={{ color: '#1e5038', display: 'inline-flex' }}>{Ico.lock(12)}</span>
                 <span>Employee ID</span>
               </div>
@@ -311,7 +311,7 @@ export default function StaffSettingsView({ resetTick = 0 }) {
 
             {/* Username */}
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.75rem', fontWeight: 600, color: '#708c80' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.75rem', fontWeight: 600, color: '#4a7060' }}>
                 <span style={{ color: '#1e5038', display: 'inline-flex' }}>{Ico.lock(12)}</span>
                 <span>Username</span>
               </div>
@@ -322,7 +322,7 @@ export default function StaffSettingsView({ resetTick = 0 }) {
 
             {/* Designation */}
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.75rem', fontWeight: 600, color: '#708c80' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.75rem', fontWeight: 600, color: '#4a7060' }}>
                 <span style={{ color: '#1e5038', display: 'inline-flex' }}>{Ico.lock(12)}</span>
                 <span>Designation</span>
               </div>
@@ -342,8 +342,9 @@ export default function StaffSettingsView({ resetTick = 0 }) {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
             {/* Display Name */}
             <div className="sd-field" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <label style={{ fontSize: '0.82rem', fontWeight: 600, color: '#2d3748' }}>Full Name</label>
+              <label htmlFor="staff-profile-name" style={{ fontSize: '0.82rem', fontWeight: 600, color: '#1e2824' }}>Full Name</label>
               <input
+                id="staff-profile-name"
                 type="text"
                 value={profileForm.displayName}
                 onChange={(e) => setProfileForm((p) => ({ ...p, displayName: e.target.value }))}
@@ -356,7 +357,7 @@ export default function StaffSettingsView({ resetTick = 0 }) {
                   borderRadius: '10px',
                   border: '1px solid #d2ded7',
                   padding: '0 12px',
-                  fontSize: '0.9rem',
+                  fontSize: '1rem',
                   outline: 'none',
                   background: '#fff',
                 }}
@@ -365,8 +366,9 @@ export default function StaffSettingsView({ resetTick = 0 }) {
 
             {/* Email */}
             <div className="sd-field" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <label style={{ fontSize: '0.82rem', fontWeight: 600, color: '#2d3748' }}>Email Address</label>
+              <label htmlFor="staff-profile-email" style={{ fontSize: '0.82rem', fontWeight: 600, color: '#1e2824' }}>Email Address</label>
               <input
+                id="staff-profile-email"
                 type="email"
                 value={profileForm.email}
                 onChange={(e) => {
@@ -384,7 +386,7 @@ export default function StaffSettingsView({ resetTick = 0 }) {
                   borderRadius: '10px',
                   border: '1px solid #d2ded7',
                   padding: '0 12px',
-                  fontSize: '0.9rem',
+                  fontSize: '1rem',
                   outline: 'none',
                   background: '#fff',
                 }}
@@ -474,7 +476,9 @@ export default function StaffSettingsView({ resetTick = 0 }) {
                   </div>
                 ) : (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                    <label htmlFor="staff-profile-otp" className="sr-only">Email verification code</label>
                     <input
+                      id="staff-profile-otp"
                       type="text"
                       inputMode="numeric"
                       autoComplete="one-time-code"
@@ -500,7 +504,7 @@ export default function StaffSettingsView({ resetTick = 0 }) {
                         borderRadius: '10px',
                         border: '1px solid #d2ded7',
                         padding: '0 12px',
-                        fontSize: '0.94rem',
+                        fontSize: '1rem',
                         fontWeight: 700,
                         letterSpacing: '0.16em',
                         color: '#1a3028',
@@ -588,8 +592,9 @@ export default function StaffSettingsView({ resetTick = 0 }) {
 
             {/* Phone */}
             <div className="sd-field" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <label style={{ fontSize: '0.82rem', fontWeight: 600, color: '#2d3748' }}>Phone Number</label>
+              <label htmlFor="staff-profile-phone" style={{ fontSize: '0.82rem', fontWeight: 600, color: '#1e2824' }}>Phone Number</label>
               <input
+                id="staff-profile-phone"
                 type="tel"
                 value={profileForm.phone}
                 onChange={(e) => setProfileForm((p) => ({ ...p, phone: e.target.value }))}
@@ -601,7 +606,7 @@ export default function StaffSettingsView({ resetTick = 0 }) {
                   borderRadius: '10px',
                   border: '1px solid #d2ded7',
                   padding: '0 12px',
-                  fontSize: '0.9rem',
+                  fontSize: '1rem',
                   outline: 'none',
                   background: '#fff',
                 }}
@@ -610,8 +615,9 @@ export default function StaffSettingsView({ resetTick = 0 }) {
 
             {/* DOB */}
             <div className="sd-field" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <label style={{ fontSize: '0.82rem', fontWeight: 600, color: '#2d3748' }}>Date of Birth</label>
+              <label htmlFor="staff-profile-dob" style={{ fontSize: '0.82rem', fontWeight: 600, color: '#1e2824' }}>Date of Birth</label>
               <input
+                id="staff-profile-dob"
                 type="date"
                 value={profileForm.dob}
                 onChange={(e) => setProfileForm((p) => ({ ...p, dob: e.target.value }))}
@@ -623,7 +629,7 @@ export default function StaffSettingsView({ resetTick = 0 }) {
                   borderRadius: '10px',
                   border: '1px solid #d2ded7',
                   padding: '0 12px',
-                  fontSize: '0.9rem',
+                  fontSize: '1rem',
                   outline: 'none',
                   background: '#fff',
                   cursor: 'pointer',

@@ -13,6 +13,11 @@ import { DentzyRowCard, DentzyCaseChip, DentzyStatusPill } from '../../component
 import DentzySearchBar from '../../components/common/DentzySearchBar';
 import PortalNavbar from '../../components/common/PortalNavbar';
 import PortalSidebar from '../../components/common/PortalSidebar';
+import MobileHeader from '../../components/mobile/MobileHeader';
+import OrderDetailModal from '../../components/OrderDetailModal';
+import ConfirmDialog from '../../components/ConfirmDialog';
+import useIsMobile from '../../hooks/useIsMobile';
+import useDashboardUrlState from '../../hooks/useDashboardUrlState';
 import { parseTeeth } from '../../utils/teeth';
 import { formatDate, formatDoctorName } from '../../utils/format';
 import '../StaffDashboard.css';
@@ -29,36 +34,48 @@ export default function ProductionStaffView({ departmentName = 'Production', tit
   const displayTitle = title || `${departmentName} Section`;
   const { authFetch, STAFF_API, staff, staffLogout } = useStaffAuth();
   const { showToast } = useToast();
+  const isMobile = useIsMobile();
 
   const apiBase = STAFF_API || '/api/staff';
 
-  // ── Views: 'pending-tasks' | 'all-tasks' | 'profile' ─────────────────────
-  const [activeView, setActiveView] = useState('pending-tasks');
+  // ── Views: 'pending-tasks' | 'all-tasks' | 'profile' (URL synced) ────────
+  const [rawActiveView, setActiveView] = useDashboardUrlState('tab', 'pending-tasks');
+  const activeView = ['pending-tasks', 'all-tasks', 'profile'].includes(rawActiveView) ? rawActiveView : 'pending-tasks';
   const [profileResetTick, setProfileResetTick] = useState(0);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  // ── Task lists & Loading ─────────────────────────────────────────────────
+  // ── Task lists, Loading & Error States ───────────────────────────────────
   const [pendingTasks, setPendingTasks] = useState([]);
   const [allTasks, setAllTasks] = useState([]);
   const [loadingPending, setLoadingPending] = useState(true);
   const [loadingAll, setLoadingAll] = useState(true);
+  const [fetchError, setFetchError] = useState('');
+  const [allFetchError, setAllFetchError] = useState('');
   const [updatingOrderId, setUpdatingOrderId] = useState(null);
+  const [selectedOrder, setSelectedOrder] = useState(null);
+  const [qcConfirmOrder, setQcConfirmOrder] = useState(null);
 
-  // ── Search & Filter State for All Tasks ──────────────────────────────────
+  // ── Search & Filter State ────────────────────────────────────────────────
+  const [pendingSearch, setPendingSearch] = useState('');
+  const [urgencyOnly, setUrgencyOnly] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [stageFilter, setStageFilter] = useState('all');
 
   // ── Fetch Pending Tasks (GET /api/staff/orders?taskView=pending) ─────────
   const fetchPendingTasks = useCallback(async () => {
+    setLoadingPending(true);
+    setFetchError('');
     try {
       const res = await authFetch(`${apiBase}/orders?taskView=pending`);
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        const data = await res.json();
         const orders = Array.isArray(data.orders) ? data.orders : [];
         setPendingTasks(orders);
+      } else {
+        setFetchError(data.message || 'Failed to load pending technician tasks.');
       }
     } catch {
-      // ignore
+      setFetchError('Network error while loading pending technician tasks.');
     } finally {
       setLoadingPending(false);
     }
@@ -67,15 +84,18 @@ export default function ProductionStaffView({ departmentName = 'Production', tit
   // ── Fetch All Tasks (GET /api/staff/orders?taskView=all) ───────────────────
   const fetchAllTasks = useCallback(async () => {
     setLoadingAll(true);
+    setAllFetchError('');
     try {
       const res = await authFetch(`${apiBase}/orders?taskView=all`);
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        const data = await res.json();
         const orders = Array.isArray(data.orders) ? data.orders : [];
         setAllTasks(orders);
+      } else {
+        setAllFetchError(data.message || 'Failed to load department tasks.');
       }
     } catch {
-      // ignore
+      setAllFetchError('Network error while loading department tasks.');
     } finally {
       setLoadingAll(false);
     }
@@ -139,6 +159,36 @@ export default function ProductionStaffView({ departmentName = 'Production', tit
     }
   };
 
+  // ── Filtered Pending Tasks ───────────────────────────────────────────────
+  const urgentPendingCount = useMemo(
+    () => pendingTasks.filter((o) => ['urgent', 'rush', 'high'].includes((o.priority || 'normal').toLowerCase())).length,
+    [pendingTasks]
+  );
+
+  const filteredPendingTasks = useMemo(() => {
+    const q = pendingSearch.trim().toLowerCase();
+    return pendingTasks.filter((order) => {
+      if (urgencyOnly && !['urgent', 'rush', 'high'].includes((order.priority || 'normal').toLowerCase())) {
+        return false;
+      }
+      if (!q) return true;
+      const caseId = (order.caseId || '').toLowerCase();
+      const patient = (order.patientName || '').toLowerCase();
+      const dentist = (order.dentistName || order.owner?.name || '').toLowerCase();
+      const clinic = (order.clinicName || order.owner?.clinicName || '').toLowerCase();
+      const service = (order.serviceType || order.service_category || '').toLowerCase();
+      const notes = (order.notes || '').toLowerCase();
+      return (
+        caseId.includes(q) ||
+        patient.includes(q) ||
+        dentist.includes(q) ||
+        clinic.includes(q) ||
+        service.includes(q) ||
+        notes.includes(q)
+      );
+    });
+  }, [pendingTasks, pendingSearch, urgencyOnly]);
+
   // ── Filtered All Tasks ───────────────────────────────────────────────────
   const filteredAllTasks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -201,6 +251,8 @@ export default function ProductionStaffView({ departmentName = 'Production', tit
 
     const dentist = formatDoctorName(order.dentistName || order.owner?.name, 'Practicing Dentist');
     const clinic = order.clinicName || order.owner?.clinicName || 'Dental Clinic';
+    const rawNotes = (order.notes || '').trim();
+    const noteSnippet = rawNotes ? (rawNotes.length > 72 ? `${rawNotes.slice(0, 72)}...` : rawNotes) : '';
 
     let nextStage = null;
     let nextLabel = '';
@@ -220,13 +272,19 @@ export default function ProductionStaffView({ departmentName = 'Production', tit
         key={orderId}
         avatarText={order.patientName || order.caseId}
         title={order.patientName || 'Unknown Patient'}
+        onClick={() => setSelectedOrder(order)}
         badge={
           <>
             <DentzyCaseChip caseId={order.caseId || (orderId ? orderId.slice(0, 8) : 'CAS-—')} />
             {isUrgent && <DentzyStatusPill type="priority" status={priority} label={priority} />}
           </>
         }
-        subtitle={`${dentist} · ${clinic} · ${order.serviceType || 'Dental Case'}${teeth.length ? ` · Teeth: ${teeth.join(', ')}` : ''}${order.shade ? ` · Shade: ${order.shade}` : ''}`}
+        subtitle={[
+          dentist,
+          clinic,
+          `${order.serviceType || 'Dental Case'}${teeth.length ? ` · Teeth: ${teeth.join(', ')}` : ''}${order.shade ? ` · Shade: ${order.shade}` : ''}`,
+          noteSnippet ? `Notes: ${noteSnippet}` : null,
+        ].filter(Boolean).join(' · ')}
         dateIcon={dueDate ? Ico.clock(11) : undefined}
         dateText={dueDate ? `Due ${dueDate}` : undefined}
         rightPills={
@@ -241,14 +299,21 @@ export default function ProductionStaffView({ departmentName = 'Production', tit
             <button
               type="button"
               disabled={isUpdating}
-              onClick={() => handleStageUpdate(orderId, nextStage)}
+              onClick={() => {
+                if (nextStage === 'qc') {
+                  setQcConfirmOrder(order);
+                } else {
+                  handleStageUpdate(orderId, nextStage);
+                }
+              }}
               style={{
                 background: nextStage === 'qc' ? '#1e5038' : '#eef6f2',
                 color: nextStage === 'qc' ? '#ffffff' : '#1e5038',
                 border: nextStage === 'qc' ? 'none' : '1px solid #c8ded4',
                 borderRadius: '8px',
-                padding: '6px 12px',
-                fontSize: '0.78rem',
+                padding: '8px 14px',
+                minHeight: '44px',
+                fontSize: '0.8rem',
                 fontWeight: 600,
                 cursor: isUpdating ? 'not-allowed' : 'pointer',
                 opacity: isUpdating ? 0.6 : 1,
@@ -288,7 +353,7 @@ export default function ProductionStaffView({ departmentName = 'Production', tit
         },
       },
     ],
-    [loadingPending, pendingCount]
+    [loadingPending, pendingCount, setActiveView]
   );
 
   const staffUser = {
@@ -303,43 +368,72 @@ export default function ProductionStaffView({ departmentName = 'Production', tit
   };
 
   return (
-    <div className="sd-shell dz-min-vh" style={{ background: '#f4f6f5', paddingBottom: '90px' }}>
-      
-      {/* ── Unified Top Navbar ────────────────────────────────────────── */}
-      <PortalNavbar
-        onToggleSidebar={() => setSidebarOpen(v => !v)}
-        sidebarOpen={sidebarOpen}
-        portalTitle={displayTitle}
-        portalBadge={`${departmentName} Lab`}
-        user={staffUser}
-        onLogout={staffLogout}
-      />
+    <div className="sd-shell dz-min-vh">
+      {/* ── Mobile Header (<768px) or Unified Desktop Navbar + Sidebar ── */}
+      {isMobile ? (
+        <MobileHeader
+          title={displayTitle}
+          showLogin={false}
+          onLogoClick={() => setActiveView('pending-tasks')}
+          onAvatarClick={() => {
+            setActiveView('profile');
+            setProfileResetTick((t) => t + 1);
+          }}
+          rightElement={
+            <button
+              type="button"
+              className="dz-avatar dz-avatar--sm"
+              onClick={() => {
+                setActiveView('profile');
+                setProfileResetTick((t) => t + 1);
+              }}
+              aria-label="My Profile"
+              title="My Profile"
+              style={{ cursor: 'pointer', minWidth: '44px', minHeight: '44px' }}
+            >
+              {staffUser.avatar}
+            </button>
+          }
+        />
+      ) : (
+        <>
+          {/* ── Unified Top Navbar ────────────────────────────────────────── */}
+          <PortalNavbar
+            onToggleSidebar={() => setSidebarOpen(v => !v)}
+            sidebarOpen={sidebarOpen}
+            portalTitle={displayTitle}
+            portalBadge={`${departmentName} Lab`}
+            user={staffUser}
+            onLogout={staffLogout}
+          />
 
-      {/* ── Unified Sidebar ───────────────────────────────────────────── */}
-      <PortalSidebar
-        isOpen={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-        items={productionNavItems}
-        activeKey={activeView}
-        user={staffUser}
-        onLogout={staffLogout}
-        logoutId="production-logout-btn"
-      />
+          {/* ── Unified Sidebar ───────────────────────────────────────────── */}
+          <PortalSidebar
+            isOpen={sidebarOpen}
+            onClose={() => setSidebarOpen(false)}
+            items={productionNavItems}
+            activeKey={activeView}
+            user={staffUser}
+            onLogout={staffLogout}
+            logoutId="production-logout-btn"
+          />
+        </>
+      )}
 
       {/* ── Main Content Area ─────────────────────────────────────────────── */}
-      <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '16px' }}>
+      <main className="sd-main" style={{ maxWidth: '1200px' }}>
         
         {/* VIEW 1: Pending Tasks */}
         {activeView === 'pending-tasks' && (
           <div>
             <StaffNoticeBar authFetch={authFetch} />
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', gap: '10px', flexWrap: 'wrap' }}>
               <div>
                 <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#1a3028', margin: 0 }}>
                   Pending Technician Tasks
                 </h2>
-                <p style={{ fontSize: '0.82rem', color: '#64748b', margin: '2px 0 0 0' }}>
-                  Orders requiring production work in {departmentName}. Advance to QC when finished to dispatch.
+                <p style={{ fontSize: '0.875rem', color: '#4a7060', margin: '2px 0 0 0' }}>
+                  Orders requiring production work in {departmentName}. Tap a case for full notes or advance to QC when finished.
                 </p>
               </div>
               {loadingPending ? (
@@ -360,32 +454,104 @@ export default function ProductionStaffView({ departmentName = 'Production', tit
               )}
             </div>
 
+            {/* Search & Urgency Filter Bar on Pending Tasks */}
+            <div
+              style={{
+                background: '#ffffff',
+                borderRadius: '14px',
+                padding: '12px 14px',
+                marginBottom: '16px',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
+                border: '1px solid #e2ece6',
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: '10px',
+                alignItems: 'center',
+              }}
+            >
+              <DentzySearchBar
+                value={pendingSearch}
+                onChange={(e) => setPendingSearch(e.target.value)}
+                onClear={() => setPendingSearch('')}
+                placeholder="Search pending cases, patient, dentist, or notes..."
+                style={{ flex: '1 1 220px', minWidth: 0, minHeight: '44px' }}
+              />
+              <div className="sd-filter-group" style={{ display: 'flex', gap: '4px' }}>
+                <button
+                  type="button"
+                  className={`sd-filter-btn ${!urgencyOnly ? 'sd-filter-btn--active' : ''}`}
+                  onClick={() => setUrgencyOnly(false)}
+                >
+                  All ({pendingCount})
+                </button>
+                <button
+                  type="button"
+                  className={`sd-filter-btn ${urgencyOnly ? 'sd-filter-btn--active' : ''}`}
+                  onClick={() => setUrgencyOnly(true)}
+                >
+                  Urgent ({urgentPendingCount})
+                </button>
+              </div>
+            </div>
+
             {loadingPending ? (
               <StaffRowSkeleton count={4} />
-            ) : pendingTasks.length === 0 ? (
+            ) : fetchError ? (
+              <div
+                role="alert"
+                style={{
+                  background: '#ffffff',
+                  borderRadius: '16px',
+                  padding: '36px 24px',
+                  textAlign: 'center',
+                  border: '1px solid #fecaca',
+                  boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
+                }}
+              >
+                <div style={{ color: '#b91c1c', marginBottom: '12px', display: 'flex', justifyContent: 'center' }}>
+                  {Ico.warn(32)}
+                </div>
+                <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#1e2824', margin: 0 }}>
+                  Could Not Load Tasks
+                </h3>
+                <p style={{ fontSize: '0.875rem', color: '#6b7280', margin: '6px auto 16px auto', maxWidth: '380px' }}>
+                  {fetchError}
+                </p>
+                <button
+                  type="button"
+                  className="sd-btn-primary"
+                  onClick={fetchPendingTasks}
+                  style={{ minHeight: '44px' }}
+                >
+                  Retry
+                </button>
+              </div>
+            ) : filteredPendingTasks.length === 0 ? (
               <div
                 style={{
                   background: '#ffffff',
                   borderRadius: '16px',
                   padding: '48px 24px',
                   textAlign: 'center',
-                  border: '1px solid #eef2f0',
+                  border: '1px solid #e2ece6',
                   boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
                 }}
               >
-                <div style={{ color: '#708c80', marginBottom: '12px', display: 'flex', justifyContent: 'center' }}>
+                <div style={{ color: '#4a7060', marginBottom: '12px', display: 'flex', justifyContent: 'center' }}>
                   {Ico.checkCircle ? Ico.checkCircle(44) : Ico.check(44)}
                 </div>
                 <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#1a3028', margin: 0 }}>
-                  Queue Clear!
+                  {pendingSearch || urgencyOnly ? 'No Matching Tasks' : 'Queue Clear!'}
                 </h3>
-                <p style={{ fontSize: '0.85rem', color: '#64748b', marginTop: '6px', maxWidth: '380px', margin: '6px auto 0 auto' }}>
-                  No pending tasks in the {departmentName} queue. All production orders are up to date.
+                <p style={{ fontSize: '0.875rem', color: '#6b7280', marginTop: '6px', maxWidth: '380px', margin: '6px auto 0 auto' }}>
+                  {pendingSearch || urgencyOnly
+                    ? 'Try clearing your search or urgency filter.'
+                    : `No pending tasks in the ${departmentName} queue. All production orders are up to date.`}
                 </p>
               </div>
             ) : (
               <div style={{ display: 'grid', gap: '12px' }}>
-                {pendingTasks.map(renderTaskCard)}
+                {filteredPendingTasks.map(renderTaskCard)}
               </div>
             )}
           </div>
@@ -398,7 +564,7 @@ export default function ProductionStaffView({ departmentName = 'Production', tit
               <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#1a3028', margin: 0 }}>
                 All Department Tasks
               </h2>
-              <p style={{ fontSize: '0.82rem', color: '#64748b', margin: '2px 0 0 0' }}>
+              <p style={{ fontSize: '0.875rem', color: '#4a7060', margin: '2px 0 0 0' }}>
                 Complete archive of orders routed to {departmentName}.
               </p>
             </div>
@@ -411,7 +577,7 @@ export default function ProductionStaffView({ departmentName = 'Production', tit
                 padding: '14px 16px',
                 marginBottom: '16px',
                 boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
-                border: '1px solid #eef2f0',
+                border: '1px solid #e2ece6',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '12px',
@@ -423,12 +589,12 @@ export default function ProductionStaffView({ departmentName = 'Production', tit
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onClear={() => setSearchQuery('')}
                 placeholder="Search by Case ID, patient, dentist, clinic, or notes..."
-                style={{ height: '40px' }}
+                style={{ minHeight: '44px' }}
               />
 
               {/* Status Filter Pills */}
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#708c80', marginRight: '4px' }}>
+                <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#4a7060', marginRight: '4px' }}>
                   Stage:
                 </span>
                 {['all', 'received', 'design', 'production', 'qc', 'dispatched', 'completed'].map((stageKey) => {
@@ -437,18 +603,13 @@ export default function ProductionStaffView({ departmentName = 'Production', tit
                     <button
                       key={stageKey}
                       type="button"
+                      className={`sd-filter-btn ${isSelected ? 'sd-filter-btn--active' : ''}`}
                       onClick={() => setStageFilter(stageKey)}
                       style={{
-                        padding: '4px 10px',
                         borderRadius: '9999px',
-                        fontSize: '0.74rem',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        border: 'none',
-                        background: isSelected ? '#1e5038' : '#eef2f0',
-                        color: isSelected ? '#ffffff' : '#475569',
                         textTransform: 'capitalize',
-                        transition: 'all 0.15s ease',
+                        background: isSelected ? '#1e5038' : '#eef2f0',
+                        color: isSelected ? '#ffffff' : '#1e2824',
                       }}
                     >
                       {stageKey === 'all' ? 'All Stages' : stageKey}
@@ -460,6 +621,36 @@ export default function ProductionStaffView({ departmentName = 'Production', tit
 
             {loadingAll ? (
               <StaffRowSkeleton count={4} />
+            ) : allFetchError ? (
+              <div
+                role="alert"
+                style={{
+                  background: '#ffffff',
+                  borderRadius: '16px',
+                  padding: '36px 24px',
+                  textAlign: 'center',
+                  border: '1px solid #fecaca',
+                  boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
+                }}
+              >
+                <div style={{ color: '#b91c1c', marginBottom: '12px', display: 'flex', justifyContent: 'center' }}>
+                  {Ico.warn(32)}
+                </div>
+                <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#1e2824', margin: 0 }}>
+                  Could Not Load Tasks
+                </h3>
+                <p style={{ fontSize: '0.875rem', color: '#6b7280', margin: '6px auto 16px auto', maxWidth: '380px' }}>
+                  {allFetchError}
+                </p>
+                <button
+                  type="button"
+                  className="sd-btn-primary"
+                  onClick={fetchAllTasks}
+                  style={{ minHeight: '44px' }}
+                >
+                  Retry
+                </button>
+              </div>
             ) : filteredAllTasks.length === 0 ? (
               <div
                 style={{
@@ -467,17 +658,17 @@ export default function ProductionStaffView({ departmentName = 'Production', tit
                   borderRadius: '16px',
                   padding: '48px 24px',
                   textAlign: 'center',
-                  border: '1px solid #eef2f0',
+                  border: '1px solid #e2ece6',
                   boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
                 }}
               >
-                <div style={{ color: '#708c80', marginBottom: '12px', display: 'flex', justifyContent: 'center' }}>
+                <div style={{ color: '#4a7060', marginBottom: '12px', display: 'flex', justifyContent: 'center' }}>
                   {Ico.labOrder(40)}
                 </div>
                 <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#1a3028', margin: 0 }}>
                   No Tasks Found
                 </h3>
-                <p style={{ fontSize: '0.85rem', color: '#64748b', marginTop: '6px' }}>
+                <p style={{ fontSize: '0.875rem', color: '#6b7280', marginTop: '6px' }}>
                   {searchQuery || stageFilter !== 'all'
                     ? 'Try adjusting your search query or stage filters.'
                     : `No tasks have been assigned to ${departmentName} yet.`}
@@ -496,6 +687,37 @@ export default function ProductionStaffView({ departmentName = 'Production', tit
 
       </main>
 
+      {/* ── Read-Only Order Notes & Details Modal ─────────────────────────── */}
+      {selectedOrder && (
+        <OrderDetailModal
+          order={selectedOrder}
+          onClose={() => setSelectedOrder(null)}
+          isAdmin={false}
+        />
+      )}
+
+      {/* ── QC Pass Confirmation Dialog ───────────────────────────────────── */}
+      <ConfirmDialog
+        isOpen={Boolean(qcConfirmOrder)}
+        title="Pass QC & Queue Delivery?"
+        message={
+          qcConfirmOrder
+            ? `Confirm ${qcConfirmOrder.caseId || 'this order'} for ${qcConfirmOrder.patientName || 'this patient'} has passed QC? This will automatically queue a delivery pickup task.`
+            : ''
+        }
+        confirmText="Pass QC & Queue Delivery"
+        cancelText="Cancel"
+        type="primary"
+        loading={Boolean(qcConfirmOrder && updatingOrderId === (qcConfirmOrder.id || qcConfirmOrder._id))}
+        onConfirm={async () => {
+          if (!qcConfirmOrder) return;
+          const oid = qcConfirmOrder.id || qcConfirmOrder._id;
+          await handleStageUpdate(oid, 'qc');
+          setQcConfirmOrder(null);
+        }}
+        onCancel={() => setQcConfirmOrder(null)}
+      />
+
       {/* ── Mobile Bottom Navigation ──────────────────────────────────────── */}
       <TwentyFirstBottomNav
         items={bottomNavItems}
@@ -504,6 +726,7 @@ export default function ProductionStaffView({ departmentName = 'Production', tit
           setActiveView(key);
           if (key === 'profile') setProfileResetTick((t) => t + 1);
         }}
+        layoutId="production-bottom-nav"
       />
 
     </div>

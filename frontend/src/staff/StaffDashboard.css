@@ -15,7 +15,7 @@
 }
 
 @media (max-width: 767px) {
-  .sd-shell { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+  .sd-shell { padding-bottom: 0; }
 }
 
 /* ── Header (mirrors ud-header / ad-top-header) ─────────────────────── */
@@ -132,7 +132,7 @@
 
 .sd-header-role {
   font-size: 0.68rem;
-  color: var(--dz-color-sage);
+  color: #4a7060;
   text-transform: uppercase;
   letter-spacing: 0.4px;
   font-weight: 600;
@@ -173,11 +173,14 @@
   .sd-shell .sd-hamburger,
   .sd-shell .sd-sidebar,
   .sd-shell .sd-sidebar-overlay { display: none; }
-  .sd-header { padding: 0 16px; }
+  .sd-header {
+    padding: env(safe-area-inset-top, 0px) 16px 0;
+    height: calc(60px + env(safe-area-inset-top, 0px));
+  }
   .sd-header-user-details { display: none; }
   .sd-header-title { display: none; }
   .sd-logout-text { display: none; }
-  .sd-logout-btn { padding: 6px 8px; }
+  .sd-logout-btn { padding: 6px 8px; min-width: 44px; min-height: 44px; justify-content: center; }
   .sd-logo { height: 32px; }
 }
 
@@ -332,8 +335,13 @@
   box-sizing: border-box;
 }
 
+.sd-main--batch-active {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
 @media (max-width: 767px) {
-  .sd-main { padding: 16px; }
+  .sd-main { padding: 16px 16px calc(96px + env(safe-area-inset-bottom, 0px)); }
+  .sd-main--batch-active { padding-bottom: calc(168px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* ── Section Header ─────────────────────────────────────────────────── */
@@ -402,7 +410,7 @@
   border-radius: 6px;
   border: none;
   background: transparent;
-  color: var(--dz-color-sage);
+  color: #4a7060;
   font-weight: 600;
   font-size: 0.78rem;
   cursor: pointer;
@@ -424,7 +432,7 @@
   border: 1px solid #e0e8e4;
   border-radius: 8px;
   padding: 6px 12px;
-  color: #a0b5a9;
+  color: #4a7060;
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 
@@ -450,7 +458,7 @@
 }
 
 @media (max-width: 767px) {
-  .sd-search { width: 120px; }
+  .sd-search { width: 100%; font-size: 1rem; }
 }
 
 /* ── Loading ────────────────────────────────────────────────────────── */
@@ -471,7 +479,7 @@
 .sd-empty {
   text-align: center;
   padding: 80px 20px;
-  color: var(--dz-color-sage);
+  color: #4a7060;
 }
 
 .sd-empty p { margin-top: 12px; font-size: 0.88rem; }
@@ -516,7 +524,7 @@
 
 .sd-order-patient {
   font-size: 0.78rem;
-  color: var(--dz-color-sage);
+  color: #4a7060;
   margin-top: 2px;
   display: block;
 }
@@ -546,7 +554,7 @@
   align-items: center;
   gap: 4px;
   font-size: 0.75rem;
-  color: var(--dz-color-sage);
+  color: #4a7060;
 }
 
 /* ── Stage Stepper ──────────────────────────────────────────────────── */
@@ -594,7 +602,7 @@
 .sd-stage-label {
   font-size: 0.62rem;
   font-weight: 600;
-  color: #a0b5a9;
+  color: #6b7280;
   text-align: center;
   line-height: 1.2;
 }
@@ -627,8 +635,8 @@
 .sd-inv-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
 
 .sd-inv-info { display: flex; flex-direction: column; gap: 2px; }
-.sd-inv-name { font-weight: 600; font-size: 0.92rem; color: #1a1a1a; }
-.sd-inv-unit { font-size: 0.75rem; color: var(--dz-color-sage); }
+.sd-inv-name { font-weight: 600; font-size: 0.92rem; color: #1e2824; }
+.sd-inv-unit { font-size: 0.75rem; color: #4a7060; }
 .sd-inv-low { font-size: 0.68rem; font-weight: 700; color: #dc2626; margin-top: 2px; }
 
 .sd-inv-controls {
@@ -699,7 +707,7 @@
 .sd-metric-label {
   font-size: 0.82rem;
   font-weight: 600;
-  color: var(--dz-color-sage);
+  color: #4a7060;
 }
 
 .sd-metric-card--primary .sd-metric-value { color: var(--dz-color-primary-accent); }
@@ -734,7 +742,7 @@
   max-height: 88vh;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   .sd-modal-content {
     max-height: calc(85dvh - 24px);
   }
@@ -770,7 +778,7 @@
   background: none;
   border: none;
   cursor: pointer;
-  color: #a0b5a9;
+  color: #4a7060;
   padding: 4px;
 }
 
@@ -897,6 +905,12 @@
 @media (max-width: 767px) {
   .sd-settings-card { padding: 16px; }
   .sd-field-row { grid-template-columns: 1fr; }
+  .sd-field input,
+  .sd-field select,
+  .sd-field textarea {
+    font-size: 1rem;
+    min-height: 44px;
+  }
   .sd-filter-btn,
   .sd-btn-primary,
   .sd-btn-secondary {
@@ -904,6 +918,12 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+  }
+  .sd-inv-btn,
+  .sd-modal-close,
+  .sd-stage-step {
+    min-width: 44px;
+    min-height: 44px;
   }
   .sd-order-card {
     padding: 12px 14px;

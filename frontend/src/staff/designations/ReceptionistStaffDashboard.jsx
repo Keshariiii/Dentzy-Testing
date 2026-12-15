@@ -34,6 +34,8 @@ import {
 } from '../../components/common/BatchSettlementFlow';
 import PortalNavbar from '../../components/common/PortalNavbar';
 import PortalSidebar from '../../components/common/PortalSidebar';
+import MobileHeader from '../../components/mobile/MobileHeader';
+import useDashboardUrlState from '../../hooks/useDashboardUrlState';
 import '../StaffDashboard.css';
 
 const ORDER_STAGES = [
@@ -67,7 +69,9 @@ export default function ReceptionistStaffDashboard() {
   const isMobile = useIsMobile();
   const apiBase = STAFF_API || '/api/staff';
 
-  const [activeTab, setActiveTab] = useState('dentists'); // 'dentists' | 'payments' | 'profile'
+  const [rawActiveTab, setActiveTab] = useDashboardUrlState('tab', 'dentists'); // 'dentists' | 'payments' | 'profile'
+  const activeTab = ['dentists', 'payments', 'profile'].includes(rawActiveTab) ? rawActiveTab : 'dentists';
+  const [drillDentistId, setDrillDentistId] = useDashboardUrlState('dentist', null);
   const [profileResetTick, setProfileResetTick] = useState(0);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -183,6 +187,41 @@ export default function ReceptionistStaffDashboard() {
       setLoadingPayDentistOrders(false);
     }
   }, [authFetch, apiBase, showToast]);
+
+  // Sync dentist drill-down with URL history (supports mobile swipe-back & deep links)
+  useEffect(() => {
+    if (!drillDentistId) {
+      setSelectedDentist(null);
+      setSelectedPayDentist(null);
+      setSelectedPaymentIds([]);
+      return;
+    }
+    if (activeTab === 'dentists') {
+      const currentId = selectedDentist ? String(selectedDentist._id || selectedDentist.id) : null;
+      if (currentId !== String(drillDentistId)) {
+        const found = dentists.find((d) => String(d._id || d.id) === String(drillDentistId));
+        if (found) setSelectedDentist(found);
+        fetchDentistDetail(drillDentistId);
+      }
+    } else if (activeTab === 'payments') {
+      const currentId = selectedPayDentist ? String(selectedPayDentist._id || selectedPayDentist.id) : null;
+      if (currentId !== String(drillDentistId)) {
+        const found = dentists.find((d) => String(d._id || d.id) === String(drillDentistId));
+        if (found) setSelectedPayDentist(found);
+        fetchPayDentistDetail(drillDentistId);
+      }
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, drillDentistId, dentists]);
+
+  const switchTab = useCallback((nextTab) => {
+    setDrillDentistId(null, { replace: true });
+    setSelectedDentist(null);
+    setSelectedPayDentist(null);
+    setSelectedPaymentIds([]);
+    setActiveTab(nextTab);
+    if (nextTab === 'profile') setProfileResetTick((t) => t + 1);
+  }, [setActiveTab, setDrillDentistId]);
 
   // ── Dentists Tab Filters ──────────────────────────────────────────────────
   const filteredDentists = useMemo(() => {
@@ -454,69 +493,83 @@ export default function ReceptionistStaffDashboard() {
         key: 'dentists',
         label: 'Dentists',
         icon: (size) => Ico.clinic(size || 16),
-        onClick: () => {
-          setActiveTab('dentists');
-          setSelectedPayDentist(null);
-        },
+        onClick: () => switchTab('dentists'),
       },
       {
         key: 'payments',
         label: 'Payments',
         icon: (size) => (Ico.payments ? Ico.payments(size || 16) : Ico.wallet(size || 16)),
-        onClick: () => {
-          setActiveTab('payments');
-          setSelectedDentist(null);
-        },
+        onClick: () => switchTab('payments'),
       },
       {
         key: 'profile',
         label: 'Profile',
         icon: (size) => Ico.user(size || 16),
-        onClick: () => {
-          setActiveTab('profile');
-          setProfileResetTick((t) => t + 1);
-        },
+        onClick: () => switchTab('profile'),
       },
     ],
-    []
+    [switchTab]
   );
 
   const staffUser = {
     name: staff?.displayName || 'Receptionist',
     role: 'Receptionist',
     avatar: staff?.displayName ? staff.displayName.charAt(0).toUpperCase() : 'R',
-    onProfileClick: () => {
-      setActiveTab('profile');
-      setProfileResetTick((t) => t + 1);
-    },
+    onProfileClick: () => switchTab('profile'),
     title: 'My Profile',
   };
 
+  const hasBatchBar = activeTab === 'payments' && Boolean(selectedPayDentist) && selectedPaymentIds.length > 0;
+
   return (
     <div className="sd-shell">
-      {/* ── Unified Top Navbar ────────────────────────────────────────── */}
-      <PortalNavbar
-        onToggleSidebar={() => setSidebarOpen(v => !v)}
-        sidebarOpen={sidebarOpen}
-        portalTitle="Reception Desk"
-        portalBadge="Receptionist Portal"
-        user={staffUser}
-        onLogout={staffLogout}
-      />
+      {/* ── Mobile Header (<768px) or Unified Desktop Navbar + Sidebar ── */}
+      {isMobile ? (
+        <MobileHeader
+          title="Reception Desk"
+          showLogin={false}
+          onLogoClick={() => switchTab('dentists')}
+          onAvatarClick={() => switchTab('profile')}
+          rightElement={
+            <button
+              type="button"
+              className="dz-avatar dz-avatar--sm"
+              onClick={() => switchTab('profile')}
+              aria-label="My Profile"
+              title="My Profile"
+              style={{ cursor: 'pointer', minWidth: '44px', minHeight: '44px' }}
+            >
+              {staffUser.avatar}
+            </button>
+          }
+        />
+      ) : (
+        <>
+          {/* ── Unified Top Navbar ────────────────────────────────────────── */}
+          <PortalNavbar
+            onToggleSidebar={() => setSidebarOpen(v => !v)}
+            sidebarOpen={sidebarOpen}
+            portalTitle="Reception Desk"
+            portalBadge="Receptionist Portal"
+            user={staffUser}
+            onLogout={staffLogout}
+          />
 
-      {/* ── Unified Sidebar ───────────────────────────────────────────── */}
-      <PortalSidebar
-        isOpen={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-        items={receptionistNavItems}
-        activeKey={activeTab}
-        user={staffUser}
-        onLogout={staffLogout}
-        logoutId="receptionist-logout-btn"
-      />
+          {/* ── Unified Sidebar ───────────────────────────────────────────── */}
+          <PortalSidebar
+            isOpen={sidebarOpen}
+            onClose={() => setSidebarOpen(false)}
+            items={receptionistNavItems}
+            activeKey={activeTab}
+            user={staffUser}
+            onLogout={staffLogout}
+            logoutId="receptionist-logout-btn"
+          />
+        </>
+      )}
 
       {/* ── Main Content Area ─────────────────────────────────────────────── */}
-      <main className="sd-main" style={{ maxWidth: '1200px', margin: '0 auto', width: '100%', padding: '16px' }}>
+      <main className={`sd-main ${hasBatchBar ? 'sd-main--batch-active' : ''}`.trim()} style={{ maxWidth: '1200px' }}>
         {/* =================================================================== */}
         {/* TAB 3: PROFILE VIEW                                                 */}
         {/* =================================================================== */}
@@ -534,7 +587,7 @@ export default function ReceptionistStaffDashboard() {
                 <div className="sd-section-header" style={{ flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
                   <div>
                     <h2 className="sd-section-title" style={{ margin: 0 }}>Registered Dentists</h2>
-                    <div style={{ fontSize: '0.8rem', color: '#527264', marginTop: '2px' }}>
+                    <div style={{ fontSize: '0.8rem', color: '#4a7060', marginTop: '2px' }}>
                       {filteredDentists.length} active dental accounts
                     </div>
                   </div>
@@ -545,7 +598,7 @@ export default function ReceptionistStaffDashboard() {
                       value={dentistSearch}
                       onChange={(e) => setDentistSearch(e.target.value)}
                       onClear={() => setDentistSearch('')}
-                      style={{ minWidth: '240px' }}
+                      style={{ minWidth: 0, flex: '1 1 220px' }}
                     />
                   </div>
                 </div>
@@ -573,6 +626,7 @@ export default function ReceptionistStaffDashboard() {
                           onClick={() => {
                             setSelectedDentist(d);
                             fetchDentistDetail(dentistId);
+                            setDrillDentistId(dentistId);
                           }}
                           rightPills={d.activeOrders !== undefined ? <DentzyStatusPill type="orders" label={`${d.activeOrders} Active`} /> : null}
                         />
@@ -592,6 +646,7 @@ export default function ReceptionistStaffDashboard() {
                   onBack={() => {
                     setSelectedDentist(null);
                     setDentistOrders([]);
+                    setDrillDentistId(null);
                   }}
                   backLabel="Back to Dentists List"
                   rightAction={
@@ -678,7 +733,7 @@ export default function ReceptionistStaffDashboard() {
                                 title="Edit Order Details"
                                 ariaLabel="Edit Order Details"
                                 onClick={() => setEditOrderModal(order)}
-                                size="sm"
+                                size={isMobile ? 'lg' : 'sm'}
                                 variant="soft"
                               />
                               {(order.paymentId || order.paymentAmount > 0) && (
@@ -693,7 +748,7 @@ export default function ReceptionistStaffDashboard() {
                                       amount: order.paymentAmount,
                                     })
                                   }
-                                  size="sm"
+                                  size={isMobile ? 'lg' : 'sm'}
                                   variant="success"
                                 />
                               )}
@@ -703,7 +758,7 @@ export default function ReceptionistStaffDashboard() {
                                   title="View / Print Invoice"
                                   ariaLabel="View / Print Invoice"
                                   onClick={() => setSingleInvoiceModal(order)}
-                                  size="sm"
+                                  size={isMobile ? 'lg' : 'sm'}
                                   variant="soft"
                                 />
                               )}
@@ -730,7 +785,7 @@ export default function ReceptionistStaffDashboard() {
                 <div className="sd-section-header" style={{ marginBottom: '16px' }}>
                   <div>
                     <h2 className="sd-section-title" style={{ margin: 0 }}>Payments & Accounts</h2>
-                    <div style={{ fontSize: '0.8rem', color: '#527264', marginTop: '2px' }}>
+                    <div style={{ fontSize: '0.8rem', color: '#4a7060', marginTop: '2px' }}>
                       Financial overview across all dentist clinics
                     </div>
                   </div>
@@ -791,6 +846,7 @@ export default function ReceptionistStaffDashboard() {
                             setSelectedPaymentIds([]);
                             setPayMonthFilter('all');
                             setPayStatusFilter('all');
+                            setDrillDentistId(dentistId);
                           }}
                           rightPills={
                             item.unpaidCount > 0 ? (
@@ -814,6 +870,7 @@ export default function ReceptionistStaffDashboard() {
                   onBack={() => {
                     setSelectedPayDentist(null);
                     setSelectedPaymentIds([]);
+                    setDrillDentistId(null);
                   }}
                   backLabel="Back to Payments Overview"
                   style={{ marginBottom: '14px' }}
@@ -916,11 +973,17 @@ export default function ReceptionistStaffDashboard() {
                       style={{
                         background: 'none',
                         border: 'none',
-                        color: '#dc2626',
-                        fontSize: '0.78rem',
+                        color: '#b91c1c',
+                        fontSize: '0.82rem',
                         fontWeight: 600,
                         cursor: 'pointer',
                         textDecoration: 'underline',
+                        minHeight: '44px',
+                        minWidth: '44px',
+                        padding: '0 12px',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
                       }}
                     >
                       Clear
@@ -971,6 +1034,102 @@ export default function ReceptionistStaffDashboard() {
                     onToggleSelectAll={toggleSelectAllVisiblePayments}
                     rowKey={(o) => o._id || o.id || o.caseId}
                     data={filteredPayDentistOrders}
+                    renderMobileCard={(o, _idx, { isSelected, onToggleSelect }) => (
+                      <div
+                        style={{
+                          background: isSelected ? '#edf5f0' : '#ffffff',
+                          borderRadius: '14px',
+                          padding: '12px 14px',
+                          border: isSelected ? '1px solid #1e5038' : '1px solid #e2ece6',
+                          boxShadow: '0 1px 3px rgba(26, 48, 40, 0.04)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '10px',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px' }}>
+                          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', minWidth: 0, flex: 1 }}>
+                            <label
+                              onClick={(e) => e.stopPropagation()}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                minWidth: '44px',
+                                minHeight: '44px',
+                                width: '44px',
+                                height: '44px',
+                                margin: '-8px 0 -8px -10px',
+                                cursor: 'pointer',
+                                flexShrink: 0,
+                              }}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onChange={onToggleSelect}
+                                aria-label={`Select payment ${o.caseId || o.patientName || ''}`}
+                                style={{ width: '18px', height: '18px', accentColor: '#1e5038', cursor: 'pointer' }}
+                              />
+                            </label>
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <div style={{ fontWeight: 700, fontSize: '0.92rem', color: '#1e2824', lineHeight: 1.3 }}>
+                                {o.patientName || 'Unnamed Patient'}
+                              </div>
+                              <div style={{ marginTop: '4px' }}>
+                                <DentzyCaseChip caseId={o.caseId} />
+                              </div>
+                            </div>
+                          </div>
+                          <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                            <div style={{ fontWeight: 800, fontSize: '0.96rem', color: '#1e2824', fontVariantNumeric: 'tabular-nums' }}>
+                              {o.paymentAmount > 0 ? formatINR(o.paymentAmount) : 'N/A'}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                            <DentzyStatusPill type="payment" status={o.paymentStatus || 'Pending'} />
+                            {o.paymentMode && <DentzyStatusPill type="mode" status={o.paymentMode} />}
+                            {o.paidAt && (
+                              <span style={{ fontSize: '0.75rem', color: '#4a7060' }}>
+                                Paid {new Date(o.paidAt).toLocaleDateString('en-IN')}
+                              </span>
+                            )}
+                          </div>
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            style={{ display: 'inline-flex', gap: '8px', alignItems: 'center', marginLeft: 'auto' }}
+                          >
+                            <TwentyFirstIconButton
+                              icon={Ico.creditCard(15)}
+                              title="Update Payment"
+                              ariaLabel="Update Payment"
+                              onClick={() =>
+                                setEditPaymentModal({
+                                  ...o,
+                                  paymentId: o.paymentId || o._id,
+                                  amount: o.paymentAmount,
+                                })
+                              }
+                              size="lg"
+                              variant="success"
+                            />
+                            {o.paymentStatus === 'Paid' && (
+                              <TwentyFirstIconButton
+                                icon={Ico.fileText(15)}
+                                title="View / Print Invoice"
+                                ariaLabel="View / Print Invoice"
+                                onClick={() => setSingleInvoiceModal(o)}
+                                size="lg"
+                                variant="soft"
+                              />
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
                     columns={[
                       {
                         key: 'caseId',
@@ -1006,13 +1165,13 @@ export default function ReceptionistStaffDashboard() {
                             <span style={{ fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                               {o.paymentMode && <DentzyStatusPill type="mode" status={o.paymentMode} />}
                               {o.paidAt && (
-                                <span style={{ color: '#708c80' }}>
+                                <span style={{ color: '#4a7060' }}>
                                   Paid {new Date(o.paidAt).toLocaleDateString('en-IN')}
                                 </span>
                               )}
                             </span>
                           ) : (
-                            <span style={{ color: '#94a3b8', fontSize: '0.78rem' }}>—</span>
+                            <span style={{ color: '#6b7280', fontSize: '0.78rem' }}>—</span>
                           ),
                       },
                       {
@@ -1034,7 +1193,7 @@ export default function ReceptionistStaffDashboard() {
                                   amount: o.paymentAmount,
                                 })
                               }
-                              size="sm"
+                              size={isMobile ? 'lg' : 'sm'}
                               variant="success"
                             />
                             {o.paymentStatus === 'Paid' && (
@@ -1043,7 +1202,7 @@ export default function ReceptionistStaffDashboard() {
                                 title="View / Print Invoice"
                                 ariaLabel="View / Print Invoice"
                                 onClick={() => setSingleInvoiceModal(o)}
-                                size="sm"
+                                size={isMobile ? 'lg' : 'sm'}
                                 variant="soft"
                               />
                             )}
@@ -1147,10 +1306,7 @@ export default function ReceptionistStaffDashboard() {
       <TwentyFirstBottomNav
         items={mobileNavItems}
         activeKey={activeTab}
-        onChange={(key) => {
-          setActiveTab(key);
-          if (key === 'profile') setProfileResetTick((t) => t + 1);
-        }}
+        onChange={(key) => switchTab(key)}
         layoutId="receptionist-bottom-nav"
       />
     </div>
