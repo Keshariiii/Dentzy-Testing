@@ -89,11 +89,37 @@ export function DentzyCard({
   interactive = Boolean(onClick),
   className = '',
   style,
+  onKeyDown,
+  role,
+  tabIndex,
   ...props
 }) {
+  const isClickable = interactive && typeof onClick === 'function';
+
+  const handleKeyDown = (e) => {
+    onKeyDown?.(e);
+    if (e.defaultPrevented || !isClickable) return;
+    const tag = e.target?.tagName?.toLowerCase();
+    const isTargetInput =
+      tag === 'input' ||
+      tag === 'textarea' ||
+      tag === 'select' ||
+      tag === 'button' ||
+      tag === 'a' ||
+      Boolean(e.target?.isContentEditable);
+    if (isTargetInput) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onClick(e);
+    }
+  };
+
   return (
     <div
       onClick={onClick}
+      onKeyDown={isClickable || onKeyDown ? handleKeyDown : undefined}
+      role={role ?? (isClickable ? 'button' : undefined)}
+      tabIndex={tabIndex ?? (isClickable ? 0 : undefined)}
       className={`dz-common-card ${interactive ? 'dz-common-card--interactive' : ''} ${className}`.trim()}
       style={style}
       {...props}

@@ -460,7 +460,7 @@ export const DentistDashboardShellSkeleton = ({ isMobile }) => {
         <div
           style={{
             position: 'fixed',
-            bottom: '12px',
+            bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))',
             left: '12px',
             right: '12px',
             height: '64px',
@@ -1639,11 +1639,11 @@ export const AdminShellSkeleton = ({ isMobile }) => {
   if (isMobile) {
     return (
       <div className="ma-shell" aria-hidden="true" style={{ pointerEvents: 'none' }}>
-        <header className="ma-header" style={{ height: '56px' }}>
-          <div className="ma-header-left">
+        <header className="m-header" style={{ height: '56px' }}>
+          <div className="m-header__left">
             <Skeleton width="70px" height="24px" borderRadius="4px" />
           </div>
-          <div className="ma-header-right">
+          <div className="m-header__right">
             <Skeleton width="32px" height="32px" borderRadius="50%" />
           </div>
         </header>
@@ -1657,7 +1657,7 @@ export const AdminShellSkeleton = ({ isMobile }) => {
         <div
           style={{
             position: 'fixed',
-            bottom: '12px',
+            bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))',
             left: '12px',
             right: '12px',
             height: '64px',

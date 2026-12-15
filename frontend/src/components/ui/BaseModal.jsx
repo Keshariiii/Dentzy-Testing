@@ -1,5 +1,5 @@
 'use client';
-import React, { useCallback, useEffect } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useMotionValue, useDragControls } from 'framer-motion';
 import { X } from 'lucide-react';
@@ -42,14 +42,70 @@ export default function BaseModal({
     id,
   });
 
+  const containerRef = useRef(null);
+  const previousFocusRef = useRef(null);
   const dragControls = useDragControls();
   const dragY = useMotionValue(0);
 
   useEffect(() => {
-    if (isOpen) {
-      dragY.set(0);
-    }
+    if (!isOpen) return;
+    dragY.set(0);
+    previousFocusRef.current =
+      typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+
+    const rafId = window.requestAnimationFrame(() => {
+      const container = containerRef.current;
+      if (container && !container.contains(document.activeElement)) {
+        container.focus({ preventScroll: true });
+      }
+    });
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      const prev = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (prev && typeof prev.focus === 'function' && document.contains(prev)) {
+        prev.focus({ preventScroll: true });
+      }
+    };
   }, [isOpen, dragY]);
+
+  const handleModalKeyDown = useCallback((e) => {
+    if (e.key === 'Tab') {
+      const container = containerRef.current;
+      if (!container) return;
+
+      const focusables = Array.from(
+        container.querySelectorAll(
+          'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter(
+        (el) => !el.hasAttribute('disabled') && el.getAttribute('aria-hidden') !== 'true' && el.getClientRects().length > 0
+      );
+
+      if (focusables.length === 0) {
+        e.preventDefault();
+        container.focus({ preventScroll: true });
+        return;
+      }
+
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+
+      if (e.shiftKey) {
+        if (active === first || active === container || !container.contains(active)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !container.contains(active)) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  }, []);
 
   const handleBackdropClick = (e) => {
     if (closeOnBackdrop && e.target === e.currentTarget) {
@@ -89,6 +145,7 @@ export default function BaseModal({
           role="dialog" 
           aria-modal="true" 
           aria-labelledby={title ? `${id}-title` : undefined}
+          onKeyDown={handleModalKeyDown}
           style={{ zIndex: 9999 + ((stackDepth || 0) * 10) }}
         >
           {/* Full-viewport glassmorphic backdrop */}
@@ -110,6 +167,8 @@ export default function BaseModal({
             onClick={handleBackdropClick}
           >
             <motion.div
+              ref={containerRef}
+              tabIndex={-1}
               className={cn(
                 'dz-modal-container',
                 maxWidth,

@@ -92,12 +92,12 @@ export function BatchFloatingBar({
   const containerStyle = isFixed
     ? {
         position: 'fixed',
-        bottom: '76px',
+        bottom: 'calc(88px + env(safe-area-inset-bottom, 0px))',
         left: '12px',
         right: '12px',
         maxWidth: '800px',
         margin: '0 auto',
-        zIndex: 60,
+        zIndex: 55,
       }
     : {
         position: 'sticky',
@@ -396,7 +396,8 @@ export function BatchPaymentModal({
                     padding: '8px 12px',
                     borderRadius: '8px',
                     border: '1px solid #c2dcd0',
-                    fontSize: '0.84rem',
+                    fontSize: '1rem',
+                    color: '#1e2824',
                     boxSizing: 'border-box',
                   }}
                 />
@@ -428,7 +429,8 @@ export function BatchPaymentModal({
               padding: '8px 12px',
               borderRadius: '8px',
               border: '1px solid #c2dcd0',
-              fontSize: '0.84rem',
+              fontSize: '1rem',
+              color: '#1e2824',
               boxSizing: 'border-box',
             }}
           />

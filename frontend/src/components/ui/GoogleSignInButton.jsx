@@ -20,6 +20,7 @@ export default function GoogleSignInButton({ mode = 'signin', onPending, onError
   const router = useRouter();
   const { googleLogin } = useAuth();
   const btnContainerRef = useRef(null);
+  const lastRenderedWidthRef = useRef(0);
   const [loading, setLoading] = useState(false);
   const [scriptLoaded, setScriptLoaded] = useState(false);
 
@@ -93,6 +94,13 @@ export default function GoogleSignInButton({ mode = 'signin', onPending, onError
         initializedGsiClientId = clientId;
       }
 
+      const measuredWidth =
+        btnContainerRef.current?.offsetWidth ||
+        btnContainerRef.current?.parentElement?.offsetWidth ||
+        300;
+      const buttonWidth = Math.min(Math.max(Math.round(measuredWidth), 240), 380);
+      lastRenderedWidthRef.current = buttonWidth;
+
       btnContainerRef.current.innerHTML = '';
 
       window.google.accounts.id.renderButton(btnContainerRef.current, {
@@ -102,7 +110,7 @@ export default function GoogleSignInButton({ mode = 'signin', onPending, onError
         text: mode === 'signup' ? 'signup_with' : 'signin_with',
         shape: 'rectangular',
         logo_alignment: 'left',
-        width: 380,
+        width: buttonWidth,
       });
     } catch (e) {
       console.warn('Google sign-in button render warning:', e);
@@ -113,6 +121,22 @@ export default function GoogleSignInButton({ mode = 'signin', onPending, onError
     if (scriptLoaded || window.google?.accounts?.id) {
       renderGoogleButton();
     }
+  }, [scriptLoaded, renderGoogleButton]);
+
+  useEffect(() => {
+    if (!scriptLoaded && !window.google?.accounts?.id) return;
+    const el = btnContainerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+
+    const observer = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect?.width || el.offsetWidth || 300;
+      const clamped = Math.min(Math.max(Math.round(w), 240), 380);
+      if (clamped !== lastRenderedWidthRef.current) {
+        renderGoogleButton();
+      }
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
   }, [scriptLoaded, renderGoogleButton]);
 
   if (!clientId) return null;
@@ -132,7 +156,7 @@ export default function GoogleSignInButton({ mode = 'signin', onPending, onError
         {/* Simple, clean static button */}
         <div className="dz-google-visual-btn">
           {loading ? (
-            <span style={{ fontSize: '0.88rem', color: '#64748b' }}>Connecting…</span>
+            <span style={{ fontSize: '0.88rem', color: '#4a7060' }}>Connecting…</span>
           ) : (
             <>
               <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style={{ flexShrink: 0 }}>

@@ -25,6 +25,7 @@ export function TwentyFirstOtpBox({
   autoFocus = true,
 }) {
   const inputRefs = useRef([]);
+  const lastKeyRef = useRef(null);
   const [focusedIndex, setFocusedIndex] = useState(-1);
   const safeValue = String(value ?? '').replace(/\D/g, '').slice(0, length);
   const digits = safeValue.split('').concat(Array(length).fill('')).slice(0, length);
@@ -54,20 +55,34 @@ export function TwentyFirstOtpBox({
   const handleChange = useCallback((e, index) => {
     if (disabled) return;
     const raw = e.target.value;
+    const clean = raw.replace(/\D/g, '');
+
     if (raw === '') {
       const newDigits = [...digits];
-      newDigits[index] = '';
-      updateValue(newDigits);
+      if (newDigits[index]) {
+        newDigits[index] = '';
+        updateValue(newDigits);
+        if (lastKeyRef.current === 'Unidentified' && index > 0) {
+          focusInput(index - 1);
+        }
+      } else if (index > 0) {
+        newDigits[index - 1] = '';
+        updateValue(newDigits);
+        focusInput(index - 1);
+      }
+      lastKeyRef.current = null;
       return;
     }
 
-    const cleaned = raw.replace(/\D/g, '');
-    if (!cleaned) return;
+    if (!clean) {
+      lastKeyRef.current = null;
+      return;
+    }
 
     // Handle multi-digit input (e.g. SMS one-time-code autofill or replacing an existing digit)
-    if (cleaned.length > 1) {
-      if (digits[index] && cleaned.length === 2) {
-        const char = cleaned.slice(-1);
+    if (clean.length > 1) {
+      if (digits[index] && clean.length === 2) {
+        const char = clean[0] === digits[index] ? clean[1] : clean[0];
         const newDigits = [...digits];
         newDigits[index] = char;
         updateValue(newDigits);
@@ -75,20 +90,22 @@ export function TwentyFirstOtpBox({
           focusInput(index + 1);
         }
       } else {
-        const startIdx = cleaned.length >= length ? 0 : index;
+        const startIdx = clean.length >= length ? 0 : index;
         const newDigits = [...digits];
-        for (let i = 0; i < cleaned.length && startIdx + i < length; i++) {
-          newDigits[startIdx + i] = cleaned[i];
+        for (let i = 0; i < clean.length && startIdx + i < length; i++) {
+          newDigits[startIdx + i] = clean[i];
         }
         updateValue(newDigits);
-        focusInput(Math.min(newDigits.join('').length, length - 1));
+        focusInput(Math.min(startIdx + clean.length, length - 1));
       }
+      lastKeyRef.current = null;
       return;
     }
 
     const newDigits = [...digits];
-    newDigits[index] = cleaned;
+    newDigits[index] = clean;
     updateValue(newDigits);
+    lastKeyRef.current = null;
 
     if (index > safeValue.length) {
       focusInput(Math.min(newDigits.join('').length, length - 1));
@@ -99,6 +116,7 @@ export function TwentyFirstOtpBox({
 
   const handleKeyDown = useCallback((e, index) => {
     if (disabled) return;
+    lastKeyRef.current = e.key;
     if (e.key === 'Backspace') {
       e.preventDefault();
       const newDigits = [...digits];
@@ -146,7 +164,7 @@ export function TwentyFirstOtpBox({
         return (
           <motion.div
             key={i}
-            className="relative flex-1 min-w-0 max-w-[42px]"
+            className="relative flex-1 min-w-0 max-w-[46px]"
             animate={{
               scale: isFocused ? 1.06 : 1,
             }}
@@ -157,7 +175,6 @@ export function TwentyFirstOtpBox({
               type="text"
               inputMode="numeric"
               pattern="\d*"
-              maxLength={1}
               value={digits[i]}
               onChange={(e) => handleChange(e, i)}
               onKeyDown={(e) => handleKeyDown(e, i)}

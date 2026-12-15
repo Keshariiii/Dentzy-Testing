@@ -23,6 +23,12 @@
   border-color: rgba(30, 80, 56, 0.35);
 }
 
+.dz-common-card--interactive:focus-visible,
+.dz-kpi-card--clickable:focus-visible {
+  outline: 2px solid #1e5038;
+  outline-offset: 2px;
+}
+
 /* ── Rebalanced Horizontal Row Card (Dentists, Groups, Staff) ─────────────── */
 .dz-row-card {
   display: flex;
@@ -91,7 +97,7 @@
 
 .dz-row-card__date {
   font-size: 0.72rem;
-  color: #94a89e;
+  color: #6b7280;
   margin-top: 3px;
   display: flex;
   align-items: center;
@@ -113,6 +119,13 @@
     align-items: stretch;
     padding: 13px 15px;
     gap: 10px;
+  }
+  .dz-row-card__sub {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    line-height: 1.4;
   }
   .dz-row-card__right {
     justify-content: flex-start;
@@ -202,7 +215,7 @@
 
 .dz-kpi-card__hint {
   font-size: 0.74rem;
-  color: var(--dz-color-sage, #708c80);
+  color: #4a7060;
 }
 
 .dz-kpi-card__tags {

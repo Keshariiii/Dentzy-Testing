@@ -90,10 +90,11 @@ export default function ToothChart({ selectedTeeth = [], onChange, restorationTy
         </div>
       </div>
 
-      {/* Mobile Arch Switcher -- shown on small screens */}
+      {/* Mobile Arch Switcher -- shown on < 768px */}
       <div className="tc-arch-switcher">
         <button
           type="button"
+          aria-pressed={mobileArch === 'upper'}
           className={`tc-arch-tab ${mobileArch === 'upper' ? 'tc-arch-tab--active' : ''}`}
           onClick={() => setMobileArch('upper')}
         >
@@ -101,6 +102,7 @@ export default function ToothChart({ selectedTeeth = [], onChange, restorationTy
         </button>
         <button
           type="button"
+          aria-pressed={mobileArch === 'lower'}
           className={`tc-arch-tab ${mobileArch === 'lower' ? 'tc-arch-tab--active' : ''}`}
           onClick={() => setMobileArch('lower')}
         >
@@ -122,6 +124,7 @@ export default function ToothChart({ selectedTeeth = [], onChange, restorationTy
                   <button
                     type="button"
                     key={`UR${num}`}
+                    aria-pressed={active}
                     className={`tc-tooth-btn ${active ? 'tc-tooth-btn--active' : ''}`}
                     onClick={() => toggleTooth('UR', num)}
                     title={`Upper Right ${num}`}
@@ -150,6 +153,7 @@ export default function ToothChart({ selectedTeeth = [], onChange, restorationTy
                   <button
                     type="button"
                     key={`UL${num}`}
+                    aria-pressed={active}
                     className={`tc-tooth-btn ${active ? 'tc-tooth-btn--active' : ''}`}
                     onClick={() => toggleTooth('UL', num)}
                     title={`Upper Left ${num}`}
@@ -182,6 +186,7 @@ export default function ToothChart({ selectedTeeth = [], onChange, restorationTy
                   <button
                     type="button"
                     key={`LR${num}`}
+                    aria-pressed={active}
                     className={`tc-tooth-btn ${active ? 'tc-tooth-btn--active' : ''}`}
                     onClick={() => toggleTooth('LR', num)}
                     title={`Lower Right ${num}`}
@@ -210,6 +215,7 @@ export default function ToothChart({ selectedTeeth = [], onChange, restorationTy
                   <button
                     type="button"
                     key={`LL${num}`}
+                    aria-pressed={active}
                     className={`tc-tooth-btn ${active ? 'tc-tooth-btn--active' : ''}`}
                     onClick={() => toggleTooth('LL', num)}
                     title={`Lower Left ${num}`}

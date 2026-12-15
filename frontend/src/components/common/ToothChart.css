@@ -33,7 +33,7 @@
 .tc-patient-note {
   font-size: 0.65rem;
   font-weight: 500;
-  color: #64748b;
+  color: #4a7060;
 }
 
 .tc-arrow {
@@ -44,7 +44,7 @@
 .tc-footer-label {
   font-size: 0.7rem;
   font-weight: 600;
-  color: #64748b;
+  color: #4a7060;
   text-align: center;
   letter-spacing: 0.02em;
 }
@@ -90,9 +90,9 @@
 }
 
 .tc-quad-badge {
-  font-size: 0.65rem;
+  font-size: 0.68rem;
   font-weight: 700;
-  color: #94a3b8;
+  color: #4a7060;
   padding: 0 4px;
 }
 
@@ -106,7 +106,7 @@
   height: 32px;
   border: 1px solid #cbd5e1;
   background: #ffffff;
-  color: #1e293b;
+  color: #1e2824;
   border-radius: 6px;
   font-size: 0.82rem;
   font-weight: 600;
@@ -135,14 +135,14 @@
 .tc-v-divider {
   width: 2px;
   height: 36px;
-  background: #94a3b8;
+  background: #c2dcd0;
   margin: 0 4px;
 }
 
 .tc-h-divider {
   width: 100%;
   height: 2px;
-  background: #94a3b8;
+  background: #c2dcd0;
   margin: 4px 0;
 }
 
@@ -215,7 +215,7 @@
 
 .tc-summary-hint {
   font-size: 0.72rem;
-  color: #94a3b8;
+  color: #6b7280;
   font-style: italic;
 }
 
@@ -225,9 +225,67 @@
   gap: var(--dz-space-2, 8px);
   margin-bottom: var(--dz-space-3, 12px);
 }
-@media (max-width: 600px) {
+@media (max-width: 767px) {
+  .tc-header {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .tc-arch-tag,
+  .tc-footer-label {
+    display: none;
+  }
   .tc-arch-switcher { display: flex; }
   .tc-row--mobile-hidden { display: none !important; }
+  .tc-grid {
+    overflow-x: visible;
+    padding: 10px;
+  }
+  .tc-row {
+    flex-direction: column;
+    align-items: stretch;
+    min-width: 0;
+    gap: 10px;
+  }
+  .tc-quad {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 6px;
+    padding: 4px 2px;
+  }
+  .tc-quad-badge {
+    padding: 0;
+    font-size: 0.72rem;
+  }
+  .tc-btn-group {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(44px, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+  .tc-tooth-btn {
+    width: 100%;
+    min-width: 44px;
+    min-height: 44px;
+    height: 44px;
+    font-size: 0.95rem;
+  }
+  .tc-v-divider {
+    width: 100%;
+    height: 1px;
+    margin: 2px 0;
+  }
+  .tc-h-divider {
+    display: none;
+  }
+  .tc-actions {
+    flex-wrap: wrap;
+  }
+  .tc-quick-btn {
+    min-height: 44px;
+    padding: 8px 14px;
+    font-size: 0.82rem;
+  }
 }
 .tc-arch-tab {
   flex: 1;

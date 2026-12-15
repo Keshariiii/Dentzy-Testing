@@ -27,8 +27,8 @@ export function TwentyFirstSegmentedTabs({
   return (
     <div
       className={cn(
-        'inline-flex items-center gap-1 rounded-full bg-page p-1',
-        'border border-border-light',
+        'inline-flex max-w-full items-center gap-1 rounded-full bg-[#f0f5f2] p-1',
+        'border border-[#e2ece6]',
         'overflow-x-auto scrollbar-none',
         className,
       )}
@@ -40,23 +40,24 @@ export function TwentyFirstSegmentedTabs({
         return (
           <button
             key={tab.key}
+            type="button"
             role="tab"
             aria-selected={isActive}
             onClick={() => onTabChange(tab.key)}
             className={cn(
-              'relative z-10 px-3 py-1.5 text-xs font-semibold rounded-full',
+              'relative z-10 inline-flex min-h-[44px] items-center justify-center px-3.5 py-2 text-xs font-semibold rounded-full',
               'whitespace-nowrap transition-colors duration-200',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1e5038]/40',
               'cursor-pointer select-none',
               isActive
                 ? 'text-white'
-                : 'text-charcoal/60 hover:text-charcoal',
+                : 'text-[#4a7060] hover:text-[#1e2824]',
             )}
           >
             {isActive && (
               <motion.div
                 layoutId={layoutId}
-                className="absolute inset-0 rounded-full bg-primary"
+                className="absolute inset-0 rounded-full bg-[#1e5038]"
                 transition={{ type: 'spring', stiffness: 400, damping: 30 }}
               />
             )}
@@ -65,11 +66,11 @@ export function TwentyFirstSegmentedTabs({
               {tab.count != null && (
                 <span
                   className={cn(
-                    'inline-flex items-center justify-center min-w-[18px] h-[18px] px-1',
-                    'text-[10px] font-bold rounded-full',
+                    'inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5',
+                    'text-[11px] font-bold rounded-full',
                     isActive
                       ? 'bg-white/20 text-white'
-                      : 'bg-charcoal/8 text-charcoal/50',
+                      : 'bg-[#e2ece6] text-[#1e2824]',
                   )}
                 >
                   {tab.count}

@@ -1,5 +1,5 @@
 'use client';
-import React, { useEffect } from 'react';
+import React from 'react';
 import { motion } from 'framer-motion';
 import { AlertTriangle, Info, Trash2, Loader2 } from 'lucide-react';
 import BaseModal from './ui/BaseModal';
@@ -22,19 +22,6 @@ export default function ConfirmDialog({
   onCancel,
   loading = false,
 }) {
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (!isOpen) return;
-      if (e.key === 'Enter' && !loading) {
-        e.preventDefault();
-        onConfirm();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onConfirm, loading]);
-
   const config = ICON_MAP[type] || ICON_MAP.primary;
   const { Icon } = config;
 
@@ -82,13 +69,21 @@ export default function ConfirmDialog({
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.25, duration: 0.2 }}
         >
-          <button className="cd-cancel-btn" onClick={onCancel} disabled={loading}>
+          <button
+            type="button"
+            className="cd-cancel-btn"
+            onClick={onCancel}
+            disabled={loading}
+            style={{ minHeight: '44px' }}
+          >
             {cancelText}
           </button>
           <button
+            type="button"
             className={`cd-confirm-btn cd-btn-${type}`}
             onClick={onConfirm}
             disabled={loading}
+            style={{ minHeight: '44px' }}
           >
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : confirmText}
           </button>

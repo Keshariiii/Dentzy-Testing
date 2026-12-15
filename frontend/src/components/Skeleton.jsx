@@ -47,7 +47,7 @@ export const CardSkeleton = ({ style = {} }) => (
 // ── Stat Card Skeleton (dashboard metrics) ───────────────────────────────────
 
 export const StatCardSkeleton = ({ count = 4 }) => (
-  <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(count, 4)}, 1fr)`, gap: '12px' }}>
+  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: '12px' }}>
     {Array.from({ length: count }).map((_, i) => (
       <CardSkeleton key={i} />
     ))}

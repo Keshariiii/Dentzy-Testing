@@ -28,13 +28,26 @@ export const TwentyFirstIconButton = ({
   ...props
 }) => {
   const accessibleLabel = ariaLabel || title || 'Action';
+  const [isMobileViewport, setIsMobileViewport] = React.useState(false);
 
-  // Size styling
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const update = (e) => setIsMobileViewport(e.matches);
+    setIsMobileViewport(mq.matches);
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+
+  // Size styling (enforce 44x44px touch target floor on < 768px mobile viewports)
+  const dim = { sm: 34, md: 40, lg: 44 }[size] || 40;
+  const minDimension = isMobileViewport ? Math.max(dim, 44) : dim;
   const sizeStyles = {
-    sm: { width: '34px', height: '34px', minWidth: '34px', minHeight: '34px' },
-    md: { width: '40px', height: '40px', minWidth: '40px', minHeight: '40px' },
-    lg: { width: '44px', height: '44px', minWidth: '44px', minHeight: '44px' },
-  }[size] || { width: '40px', height: '40px', minWidth: '40px', minHeight: '40px' };
+    width: `${minDimension}px`,
+    height: `${minDimension}px`,
+    minWidth: `${minDimension}px`,
+    minHeight: `${minDimension}px`,
+  };
 
   // Radius styling
   const radiusMap = {

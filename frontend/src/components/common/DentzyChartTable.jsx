@@ -25,6 +25,7 @@ const DEFAULT_STAGES = [
  * @param {Array<string>} [props.selectedIds=[]]
  * @param {function} [props.onToggleSelect] - (id) => void
  * @param {function} [props.onToggleSelectAll] - () => void
+ * @param {function} [props.renderMobileCard] - Optional (row, idx, meta) => React.ReactNode for <768px cards
  * @param {React.ReactNode} [props.footer]
  */
 export function DentzyDataTable({
@@ -37,80 +38,121 @@ export function DentzyDataTable({
   selectedIds = [],
   onToggleSelect,
   onToggleSelectAll,
+  renderMobileCard,
   footer,
 }) {
   const allSelected = data.length > 0 && data.every((r) => selectedIds.includes(rowKey(r)));
+  const hasMobileCards = typeof renderMobileCard === 'function';
 
   return (
     <div>
       {kpiItems && kpiItems.length > 0 && <DentzyKpiRow items={kpiItems} />}
-      <div className="dz-table-shell">
-        <table className="dz-data-table">
-          <thead>
-            <tr>
-              {selectable && (
-                <th style={{ width: '38px', textAlign: 'center', padding: '10px 8px' }}>
-                  <input
-                    type="checkbox"
-                    checked={allSelected}
-                    onChange={onToggleSelectAll}
-                    aria-label="Select all rows"
-                    style={{ cursor: 'pointer', width: '15px', height: '15px', accentColor: '#1e5038' }}
-                  />
-                </th>
-              )}
-              {columns.map((col) => (
-                <th
-                  key={col.key}
-                  style={{
-                    width: col.width,
-                    textAlign: col.align || 'left',
-                  }}
-                >
-                  {col.header}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {data.map((row, idx) => {
-              const id = rowKey(row);
-              const isSelected = selectable && selectedIds.includes(id);
-              const rowBg = isSelected ? '#edf5f0' : idx % 2 === 0 ? '#ffffff' : '#f8faf9';
-
-              return (
-                <tr
-                  key={id || idx}
-                  onClick={() => onRowClick?.(row)}
-                  className={onRowClick ? 'dz-table-row--clickable' : ''}
-                  style={{ background: rowBg }}
-                >
-                  {selectable && (
-                    <td
-                      style={{ width: '38px', textAlign: 'center', padding: '10px 8px' }}
-                      onClick={(e) => e.stopPropagation()}
-                    >
+      <div className={hasMobileCards ? 'dz-table-desktop-wrap dz-table-desktop-wrap--has-cards' : 'dz-table-desktop-wrap'}>
+        <div className="dz-table-shell">
+          <table className="dz-data-table">
+            <thead>
+              <tr>
+                {selectable && (
+                  <th style={{ width: '44px', textAlign: 'center', padding: '4px' }}>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: '44px', minHeight: '44px', cursor: 'pointer' }}>
                       <input
                         type="checkbox"
-                        checked={isSelected}
-                        onChange={() => onToggleSelect?.(id)}
-                        aria-label={`Select row ${id}`}
-                        style={{ cursor: 'pointer', width: '15px', height: '15px', accentColor: '#1e5038' }}
+                        checked={allSelected}
+                        onChange={onToggleSelectAll}
+                        aria-label="Select all rows"
+                        style={{ cursor: 'pointer', width: '16px', height: '16px', accentColor: '#1e5038' }}
                       />
-                    </td>
-                  )}
-                  {columns.map((col) => (
-                    <td key={col.key} style={{ textAlign: col.align || 'left' }}>
-                      {col.render ? col.render(row, idx) : row[col.key]}
-                    </td>
-                  ))}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {footer}
+                    </label>
+                  </th>
+                )}
+                {columns.map((col) => (
+                  <th
+                    key={col.key}
+                    style={{
+                      width: col.width,
+                      textAlign: col.align || 'left',
+                    }}
+                  >
+                    {col.header}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {data.map((row, idx) => {
+                const id = rowKey(row);
+                const isSelected = selectable && selectedIds.includes(id);
+                const rowBg = isSelected ? '#edf5f0' : idx % 2 === 0 ? '#ffffff' : '#f8faf9';
+
+                return (
+                  <tr
+                    key={id || idx}
+                    onClick={() => onRowClick?.(row)}
+                    className={onRowClick ? 'dz-table-row--clickable' : ''}
+                    style={{ background: rowBg }}
+                  >
+                    {selectable && (
+                      <td
+                        style={{ width: '44px', textAlign: 'center', padding: '4px' }}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <label style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: '44px', minHeight: '44px', cursor: 'pointer' }}>
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => onToggleSelect?.(id)}
+                            aria-label={`Select row ${id}`}
+                            style={{ cursor: 'pointer', width: '16px', height: '16px', accentColor: '#1e5038' }}
+                          />
+                        </label>
+                      </td>
+                    )}
+                    {columns.map((col) => (
+                      <td key={col.key} style={{ textAlign: col.align || 'left' }}>
+                        {col.render ? col.render(row, idx) : row[col.key]}
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {!hasMobileCards && footer}
+        </div>
       </div>
+      {hasMobileCards && (
+        <div className="dz-table-mobile-cards">
+          {selectable && data.length > 0 && (
+            <label className="dz-mobile-select-all">
+              <input
+                type="checkbox"
+                checked={allSelected}
+                onChange={onToggleSelectAll}
+                aria-label="Select all rows"
+                style={{ cursor: 'pointer', width: '18px', height: '18px', accentColor: '#1e5038' }}
+              />
+              <span>{allSelected ? 'Deselect all' : `Select all (${data.length})`}</span>
+            </label>
+          )}
+          {data.map((row, idx) => {
+            const id = rowKey(row);
+            const isSelected = selectable && selectedIds.includes(id);
+            return (
+              <div
+                key={id || idx}
+                className={`dz-table-mobile-card ${isSelected ? 'dz-table-mobile-card--selected' : ''}`.trim()}
+              >
+                {renderMobileCard(row, idx, {
+                  isSelected,
+                  onToggleSelect: () => onToggleSelect?.(id),
+                  onClick: onRowClick ? () => onRowClick(row) : undefined,
+                })}
+              </div>
+            );
+          })}
+          {footer}
+        </div>
+      )}
     </div>
   );
 }

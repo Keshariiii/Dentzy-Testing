@@ -35,19 +35,19 @@ export function TwentyFirstNavCard({
       onClick={onClick}
       aria-label={ariaLabel || label}
       className={cn(
-        'group flex w-full items-center gap-3 sm:gap-3.5 rounded-2xl bg-white p-3.5 sm:p-4',
-        'text-left shadow-[0_1px_3px_rgba(0,0,0,0.03)] hover:shadow-[0_2px_8px_rgba(30,80,56,0.05)]',
-        'border border-[#e2ece6] hover:border-[#1e5038]/30 cursor-pointer outline-none transition-colors duration-150',
-        'focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2',
+        'group flex min-h-[44px] w-full items-center gap-3 sm:gap-3.5 rounded-2xl bg-white p-3.5 sm:p-4',
+        'text-left border border-[#e2ece6] hover:border-[#1e5038]/40 hover:bg-[#f8faf9]',
+        'cursor-pointer outline-none transition-colors duration-150',
+        'focus-visible:ring-2 focus-visible:ring-[#1e5038]/40 focus-visible:ring-offset-2',
         className,
       )}
       {...props}
     >
       <div
         className={cn(
-          'flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl',
-          'bg-[var(--dz-color-primary-muted,#e8f5ee)] text-[var(--dz-color-primary-dark,#1e5038)]',
-          'transition-colors duration-150 group-hover:bg-[var(--dz-color-primary-dark,#1e5038)] group-hover:text-white',
+          'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl',
+          'bg-[#e8f5ee] text-[#1e5038]',
+          'transition-colors duration-150 group-hover:bg-[#1e5038] group-hover:text-white',
         )}
       >
         {icon}
@@ -55,23 +55,23 @@ export function TwentyFirstNavCard({
 
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span className="text-[0.92rem] font-bold text-[#1a1a1a] leading-tight truncate">
+          <span className="text-[0.95rem] font-bold text-[#1e2824] leading-tight truncate">
             {label}
           </span>
           {badge !== undefined && badge !== null && (
-            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[0.7rem] font-semibold text-primary">
+            <span className="rounded-full bg-[#e8f5ee] px-2 py-0.5 text-[0.72rem] font-semibold text-[#1e5038]">
               {badge}
             </span>
           )}
         </div>
         {desc && (
-          <p className="mt-0.5 truncate text-[0.76rem] text-[#708c80] leading-snug">
+          <p className="mt-0.5 line-clamp-2 text-[0.875rem] text-[#4a7060] leading-snug">
             {desc}
           </p>
         )}
       </div>
 
-      <span className="ml-auto shrink-0 text-[#aab] transition-colors duration-150 group-hover:text-[#1e5038]" aria-hidden="true">
+      <span className="ml-auto shrink-0 text-[#4a7060] transition-colors duration-150 group-hover:text-[#1e5038]" aria-hidden="true">
         {Ico.chevronRight(16, 2)}
       </span>
     </button>

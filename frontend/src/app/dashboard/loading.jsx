@@ -11,7 +11,7 @@ export default function DashboardLoading() {
     <SkeletonGroup>
       <div className="dz-min-vh" style={{
         background: 'var(--dz-color-bg-page, #f4f7f5)',
-        padding: '24px',
+        padding: 'clamp(16px, 3vw, 24px)',
         maxWidth: '1200px',
         margin: '0 auto',
       }}>

@@ -47,7 +47,6 @@
   align-items: flex-end;
   justify-content: center;
   padding: 0;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 /* Modal Card Container */
@@ -66,6 +65,10 @@
   flex-direction: column;
   overflow: hidden;
   z-index: 3;
+}
+
+.dz-modal-container:focus {
+  outline: none;
 }
 
 /* Mobile bottom sheet card */
@@ -187,12 +190,14 @@
   transform: scale(0.95);
 }
 
-/* Mobile: X button is smaller but still meets 44px touch target */
+/* Mobile: X button keeps full 44x44px touch target */
 .dz-modal-mobile-sheet .dz-modal-close-btn {
-  width: 1.75rem;
-  height: 1.75rem;
-  border-radius: 0.4rem;
-  background: rgba(248, 250, 249, 0.8);
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 0.5rem;
+  background: rgba(248, 250, 249, 0.9);
 }
 
 /* Body */
@@ -237,7 +242,24 @@
 }
 
 .dz-modal-mobile-sheet .dz-modal-footer {
-  padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  padding-bottom: 1rem;
+}
+
+@media (max-width: 767px) {
+  .dz-modal-container,
+  .dz-modal-mobile-sheet {
+    max-height: calc(90vh - env(safe-area-inset-top, 0px));
+    max-height: calc(90dvh - env(safe-area-inset-top, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .dz-modal-close-btn,
+  .dz-modal-mobile-sheet .dz-modal-close-btn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 
 /* Reduced motion: skip animations, just show/hide */
