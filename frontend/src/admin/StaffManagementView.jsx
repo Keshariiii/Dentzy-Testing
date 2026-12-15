@@ -10,6 +10,7 @@ import TwentyFirstIconButton from '../components/ui/twentyfirst-icon-button';
 import { formatOrderDateTime } from '../utils/format';
 import { CANONICAL_STAFF_DESIGNATIONS } from '../utils/roles';
 import { safeShowPicker } from '../utils/appleCompat';
+import { useIsMobile } from '../hooks/useIsMobile';
 import { AttendanceRowsSkeleton, StaffRowSkeleton } from '../components/SkeletonBlocks';
 import BaseModal from '../components/ui/BaseModal';
 import DentzySearchBar from '../components/common/DentzySearchBar';
@@ -45,6 +46,10 @@ const StaffManagementView = ({
   const [internalSubView, setInternalSubView] = useState('members');
   const subView = activeSubView !== undefined ? activeSubView : internalSubView;
   const setSubView = onSubViewChange || setInternalSubView;
+  const hookIsMobile = useIsMobile();
+  const isMobileView = Boolean(hideSubNav || hookIsMobile);
+  const [selectedStaffModal, setSelectedStaffModal] = useState(null);
+  const [attendanceActionStaff, setAttendanceActionStaff] = useState(null);
   const [staffStatusFilter, setStaffStatusFilter] = useState('all'); // 'all' | 'active' | 'inactive'
   const [staffSortOrder, setStaffSortOrder] = useState('desc');
   const [attendanceSearch, setAttendanceSearch] = useState('');
@@ -135,6 +140,8 @@ const StaffManagementView = ({
             showToast(data.message || 'Staff deleted.');
             if (attendanceStaff?.id === staff.id) setAttendanceStaff(null);
             if (editStaff?.id === staff.id) setEditStaff(null);
+            if (selectedStaffModal?.id === staff.id) setSelectedStaffModal(null);
+            if (attendanceActionStaff?.id === staff.id) setAttendanceActionStaff(null);
             fetchStaff();
           } else {
             showToast(data.message || 'Failed', 'error');
@@ -401,6 +408,22 @@ const StaffManagementView = ({
     boxSizing: 'border-box',
   };
 
+  const modalActionBtnStyle = {
+    width: '100%', minHeight: '44px', padding: '10px 14px', borderRadius: '10px',
+    fontSize: '0.88rem', fontWeight: 600, cursor: 'pointer', display: 'flex',
+    alignItems: 'center', justifyContent: 'center', gap: '8px', fontFamily: 'inherit',
+    transition: 'background 0.15s ease, border-color 0.15s ease',
+  };
+
+  const mobileManageHint = isMobileView ? (
+    <span style={{
+      marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: '2px',
+      fontSize: '0.78rem', fontWeight: 700, color: '#1e5038',
+    }}>
+      Manage {Ico.chevronRight ? Ico.chevronRight(14) : '›'}
+    </span>
+  ) : null;
+
   return (
     <div>
       {/* Sub-Nav -- hidden when parent controls navigation (e.g. mobile landing cards) */}
@@ -529,67 +552,71 @@ const StaffManagementView = ({
                       subtitle={`@${s.username}${s.email ? ` · ${s.email}` : ''}`}
                       dateIcon={Ico.clock(12)}
                       dateText={formatOrderDateTime(s.createdAt)}
+                      onClick={() => setSelectedStaffModal(s)}
                       rightPills={
                         <>
                           {s.designation && <DentzyStatusPill label={s.designation} type="clinic" />}
                           {s.employeeId && <DentzyCaseChip caseId={`#${s.employeeId}`} />}
+                          {mobileManageHint}
                         </>
                       }
                       actions={
-                        isActive ? (
-                          <>
-                            <TwentyFirstIconButton
-                              icon={Ico.pencil(14)}
-                              title="Edit Staff"
-                              ariaLabel={`Edit ${s.displayName}`}
-                              onClick={() => openEditModal(s)}
-                              size="sm"
-                              variant="soft"
-                            />
-                            <TwentyFirstIconButton
-                              icon={Ico.power(14)}
-                              title="Deactivate Staff"
-                              ariaLabel="Deactivate"
-                              onClick={() => handleToggleStatus(s)}
-                              size="sm"
-                              variant="secondary"
-                            />
-                            <TwentyFirstIconButton
-                              icon={Ico.trash(14)}
-                              title="Archive / Deactivate Staff"
-                              ariaLabel={`Delete ${s.displayName}`}
-                              onClick={() => handleDeleteStaff(s)}
-                              size="sm"
-                              variant="danger"
-                            />
-                          </>
-                        ) : (
-                          <>
-                            <TwentyFirstIconButton
-                              icon={Ico.history(14)}
-                              title="View Attendance History"
-                              ariaLabel={`Attendance history for ${s.displayName}`}
-                              onClick={() => { setSelectedStaffForHistory(s); setSubView('attendance'); }}
-                              size="sm"
-                              variant="secondary"
-                            />
-                            <TwentyFirstIconButton
-                              icon={Ico.pencil(14)}
-                              title="Edit / Reset Password"
-                              ariaLabel={`Edit ${s.displayName}`}
-                              onClick={() => openEditModal(s)}
-                              size="sm"
-                              variant="soft"
-                            />
-                            <TwentyFirstIconButton
-                              icon={Ico.power(14)}
-                              title="Reactivate Staff"
-                              ariaLabel={`Reactivate ${s.displayName}`}
-                              onClick={() => handleToggleStatus(s)}
-                              size="sm"
-                              variant="success"
-                            />
-                          </>
+                        isMobileView ? undefined : (
+                          isActive ? (
+                            <>
+                              <TwentyFirstIconButton
+                                icon={Ico.pencil(14)}
+                                title="Edit Staff"
+                                ariaLabel={`Edit ${s.displayName}`}
+                                onClick={() => openEditModal(s)}
+                                size="sm"
+                                variant="soft"
+                              />
+                              <TwentyFirstIconButton
+                                icon={Ico.power(14)}
+                                title="Deactivate Staff"
+                                ariaLabel="Deactivate"
+                                onClick={() => handleToggleStatus(s)}
+                                size="sm"
+                                variant="secondary"
+                              />
+                              <TwentyFirstIconButton
+                                icon={Ico.trash(14)}
+                                title="Archive / Deactivate Staff"
+                                ariaLabel={`Delete ${s.displayName}`}
+                                onClick={() => handleDeleteStaff(s)}
+                                size="sm"
+                                variant="danger"
+                              />
+                            </>
+                          ) : (
+                            <>
+                              <TwentyFirstIconButton
+                                icon={Ico.history(14)}
+                                title="View Attendance History"
+                                ariaLabel={`Attendance history for ${s.displayName}`}
+                                onClick={() => { setSelectedStaffForHistory(s); setSubView('attendance'); }}
+                                size="sm"
+                                variant="secondary"
+                              />
+                              <TwentyFirstIconButton
+                                icon={Ico.pencil(14)}
+                                title="Edit / Reset Password"
+                                ariaLabel={`Edit ${s.displayName}`}
+                                onClick={() => openEditModal(s)}
+                                size="sm"
+                                variant="soft"
+                              />
+                              <TwentyFirstIconButton
+                                icon={Ico.power(14)}
+                                title="Reactivate Staff"
+                                ariaLabel={`Reactivate ${s.displayName}`}
+                                onClick={() => handleToggleStatus(s)}
+                                size="sm"
+                                variant="success"
+                              />
+                            </>
+                          )
                         )
                       }
                     />
@@ -673,25 +700,36 @@ const StaffManagementView = ({
                   avatarText={s.displayName || 'S'}
                   title={s.displayName}
                   subtitle={`@${s.username}`}
+                  onClick={() => setAttendanceActionStaff(s)}
+                  rightPills={
+                    isMobileView ? (
+                      <>
+                        {s.designation && <DentzyStatusPill label={s.designation} type="clinic" />}
+                        {mobileManageHint}
+                      </>
+                    ) : undefined
+                  }
                   actions={
-                    <>
-                      <TwentyFirstIconButton
-                        icon={Ico.calendar(14)}
-                        title="Mark Attendance"
-                        ariaLabel="Mark Attendance"
-                        onClick={() => { setAttendanceStaff(s); setAttendanceDate(new Date().toISOString().slice(0, 10)); setAttendanceStatus('Present'); }}
-                        variant="primary"
-                        size="sm"
-                      />
-                      <TwentyFirstIconButton
-                        icon={Ico.history(14)}
-                        title="View Attendance History"
-                        ariaLabel="View Attendance History"
-                        onClick={() => setSelectedStaffForHistory(s)}
-                        variant="secondary"
-                        size="sm"
-                      />
-                    </>
+                    isMobileView ? undefined : (
+                      <>
+                        <TwentyFirstIconButton
+                          icon={Ico.calendar(14)}
+                          title="Mark Attendance"
+                          ariaLabel="Mark Attendance"
+                          onClick={() => { setAttendanceStaff(s); setAttendanceDate(new Date().toISOString().slice(0, 10)); setAttendanceStatus('Present'); }}
+                          variant="primary"
+                          size="sm"
+                        />
+                        <TwentyFirstIconButton
+                          icon={Ico.history(14)}
+                          title="View Attendance History"
+                          ariaLabel="View Attendance History"
+                          onClick={() => setSelectedStaffForHistory(s)}
+                          variant="secondary"
+                          size="sm"
+                        />
+                      </>
+                    )
                   }
                 />
               ))}
@@ -793,13 +831,13 @@ const StaffManagementView = ({
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: hideSubNav ? '10px' : '16px', flexWrap: 'wrap', gap: '10px' }}>
             {!hideSubNav && <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#1a3028' }}>Staff Leaderboard</h3>}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', width: isMobileView ? '100%' : undefined }}>
               <DentzySearchBar
                 placeholder="Search staff..."
                 value={metricsSearch}
                 onChange={(e) => setMetricsSearch(e.target.value)}
                 onClear={() => setMetricsSearch('')}
-                style={{ maxWidth: '260px' }}
+                style={{ maxWidth: isMobileView ? '100%' : '260px', minWidth: 0, flex: '1 1 200px' }}
               />
               <input type="month" value={metricsMonth} placeholder="Select Month" data-empty={!metricsMonth} onClick={safeShowPicker} onChange={e => setMetricsMonth(e.target.value)}
                 style={{ ...inputStyle, width: 'auto', maxWidth: '180px', cursor: 'pointer' }} />
@@ -1015,6 +1053,158 @@ const StaffManagementView = ({
               </select>
             </div>
             {editError && <div className="ad-pay-form-error">{editError}</div>}
+          </div>
+        )}
+      </BaseModal>
+
+      {/* ── STAFF MEMBER ACTIONS MODAL ───────────────── */}
+      <BaseModal
+        isOpen={Boolean(selectedStaffModal)}
+        onClose={() => setSelectedStaffModal(null)}
+        title={selectedStaffModal?.displayName || 'Staff Member'}
+        subtitle={selectedStaffModal ? `@${selectedStaffModal.username}${selectedStaffModal.designation ? ` · ${selectedStaffModal.designation}` : ''}` : undefined}
+        maxWidth="max-w-md"
+        id="staff-member-actions-modal"
+      >
+        {selectedStaffModal && (() => {
+          const isModalStaffActive = selectedStaffModal.status === 'active';
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', padding: '4px 0' }}>
+              <div
+                style={{
+                  border: '1px solid #e2ece6',
+                  background: '#f8faf9',
+                  borderRadius: '12px',
+                  padding: '12px 14px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '8px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                  <DentzyStatusPill
+                    status={isModalStaffActive ? 'approved' : 'archived'}
+                    label={isModalStaffActive ? 'Active' : 'Archived'}
+                    type="account"
+                  />
+                  {selectedStaffModal.employeeId && (
+                    <DentzyCaseChip caseId={`#${selectedStaffModal.employeeId}`} />
+                  )}
+                </div>
+                {selectedStaffModal.email && (
+                  <div style={{ fontSize: '0.82rem', color: '#374151', wordBreak: 'break-word' }}>
+                    <strong style={{ color: '#1a3028' }}>Email:</strong> {selectedStaffModal.email}
+                  </div>
+                )}
+                <div style={{ fontSize: '0.8rem', color: '#4a7060', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  {Ico.clock ? Ico.clock(13) : null}
+                  <span>Created: {formatOrderDateTime(selectedStaffModal.createdAt)}</span>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <button
+                  type="button"
+                  style={{ ...modalActionBtnStyle, background: '#1e5038', color: '#ffffff', border: '1px solid #1e5038' }}
+                  onClick={() => {
+                    const target = selectedStaffModal;
+                    setSelectedStaffModal(null);
+                    openEditModal(target);
+                  }}
+                >
+                  {Ico.pencil ? Ico.pencil(16) : null}
+                  <span>Edit Staff Details</span>
+                </button>
+
+                <button
+                  type="button"
+                  style={{ ...modalActionBtnStyle, background: '#ffffff', color: '#1a3028', border: '1px solid #d4ddd8' }}
+                  onClick={() => {
+                    const target = selectedStaffModal;
+                    setSelectedStaffModal(null);
+                    setSelectedStaffForHistory(target);
+                    setSubView('attendance');
+                  }}
+                >
+                  {Ico.history ? Ico.history(16) : null}
+                  <span>View Attendance History</span>
+                </button>
+
+                <button
+                  type="button"
+                  style={
+                    isModalStaffActive
+                      ? { ...modalActionBtnStyle, background: '#fef3c7', color: '#b45309', border: '1px solid #fde68a' }
+                      : { ...modalActionBtnStyle, background: '#e8f5ee', color: '#1e5038', border: '1px solid #c2dcd0' }
+                  }
+                  onClick={() => {
+                    const target = selectedStaffModal;
+                    setSelectedStaffModal(null);
+                    handleToggleStatus(target);
+                  }}
+                >
+                  {Ico.power ? Ico.power(16) : null}
+                  <span>{isModalStaffActive ? 'Deactivate Staff' : 'Reactivate Staff'}</span>
+                </button>
+
+                {isModalStaffActive && (
+                  <button
+                    type="button"
+                    style={{ ...modalActionBtnStyle, background: '#fef2f2', color: '#dc2626', border: '1px solid #fecaca' }}
+                    onClick={() => {
+                      const target = selectedStaffModal;
+                      setSelectedStaffModal(null);
+                      handleDeleteStaff(target);
+                    }}
+                  >
+                    {Ico.trash ? Ico.trash(16) : null}
+                    <span>Delete Staff</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })()}
+      </BaseModal>
+
+      {/* ── STAFF ATTENDANCE ACTIONS MODAL ─────────────── */}
+      <BaseModal
+        isOpen={Boolean(attendanceActionStaff)}
+        onClose={() => setAttendanceActionStaff(null)}
+        title="Staff Attendance"
+        subtitle={attendanceActionStaff ? `${attendanceActionStaff.displayName} (@${attendanceActionStaff.username})` : undefined}
+        maxWidth="max-w-md"
+        id="staff-attendance-actions-modal"
+      >
+        {attendanceActionStaff && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '4px 0' }}>
+            <button
+              type="button"
+              style={{ ...modalActionBtnStyle, background: '#1e5038', color: '#ffffff', border: '1px solid #1e5038' }}
+              onClick={() => {
+                const target = attendanceActionStaff;
+                setAttendanceActionStaff(null);
+                setAttendanceStaff(target);
+                setAttendanceDate(new Date().toISOString().slice(0, 10));
+                setAttendanceStatus('Present');
+              }}
+            >
+              {Ico.calendar ? Ico.calendar(16) : null}
+              <span>{"Mark Today's Attendance"}</span>
+            </button>
+
+            <button
+              type="button"
+              style={{ ...modalActionBtnStyle, background: '#ffffff', color: '#1a3028', border: '1px solid #d4ddd8' }}
+              onClick={() => {
+                const target = attendanceActionStaff;
+                setAttendanceActionStaff(null);
+                setSelectedStaffForHistory(target);
+              }}
+            >
+              {Ico.history ? Ico.history(16) : null}
+              <span>View Attendance History</span>
+            </button>
           </div>
         )}
       </BaseModal>

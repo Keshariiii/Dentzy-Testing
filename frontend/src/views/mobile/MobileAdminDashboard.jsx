@@ -1042,28 +1042,27 @@ const MobileAdminDashboard = () => {
       )}
 
       {adminView === 'dentists' && dentistSubView === 'users' && (
-        <>
+        <main className="ma-main">
           <SubViewHeader
             title="Registered Dentists"
             count={statsLoaded || users.length > 0 ? (stats.total || users.length) : undefined}
             onBack={() => navigateUrlParams({ sub: null, tab: null, dentist: null })}
             backLabel="Back to Dentists"
-            style={{ padding: '12px 16px 0', marginBottom: '12px' }}
+            style={{ padding: '4px 0 0', marginBottom: '12px' }}
           />
 
           {/* Search Bar */}
-          <div style={{ padding: '0 16px 8px' }}>
+          <div style={{ padding: '0 0 8px' }}>
             <DentzySearchBar
               placeholder="Search dentists..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               onClear={() => setSearch('')}
-              style={{ minHeight: '44px' }}
             />
           </div>
 
           {/* ── 21st.dev: Segmented Filter Tabs ────────────────────── */}
-          <div className="ma-tabs-wrap" style={{ padding: '0 16px', marginBottom: '12px', marginTop: '12px' }}>
+          <div className="ma-tabs-wrap" style={{ padding: '0', marginBottom: '12px', marginTop: '12px' }}>
             <TwentyFirstSegmentedTabs
               tabs={DENTIST_TABS.map(tab => ({
                 key: tab.key,
@@ -1083,8 +1082,7 @@ const MobileAdminDashboard = () => {
           </div>
 
           {/* User List */}
-          <main className="ma-main">
-            {loadingUsers ? (
+          {loadingUsers ? (
               <div className="ma-loading">
                 {[1, 2, 3].map(i => <div key={i} className="ma-skeleton-card" />)}
               </div>
@@ -1176,35 +1174,33 @@ const MobileAdminDashboard = () => {
               </div>
             )}
             <div style={{ height: 24 }} />
-          </main>
-        </>
+        </main>
       )}
 
       {adminView === 'dentists' && dentistSubView === 'orders' && (
         <>
           {drillDentistOrders ? (
             /* ── Drill-down: single dentist's orders ── */
-            <>
+            <main className="ma-main">
               <SubViewHeader
                 title={formatDoctorName(drillDentistOrders.name)}
                 subtitle={drillDentistOrders.clinicName || undefined}
                 onBack={() => { navigateUrlParams({ dentist: null }); setOrderFilter('all'); setOrderSearch(''); }}
                 backLabel="Back to Lab Orders"
-                style={{ padding: '12px 16px 0', marginBottom: '12px' }}
+                style={{ padding: '4px 0 0', marginBottom: '12px' }}
               />
 
-              <div style={{ padding: '0 16px 12px' }}>
+              <div style={{ padding: '0 0 12px' }}>
                 <DentzySearchBar
                   placeholder={drillDentistOrders ? 'Search patient or case ID...' : 'Search dentist, clinic, case ID...'}
                   value={orderSearch}
                   onChange={(e) => setOrderSearch(e.target.value)}
                   onClear={() => setOrderSearch('')}
-                  style={{ minHeight: '44px' }}
                 />
               </div>
 
               {/* Filter Status Chips */}
-              <div className="ma-tabs-wrap" style={{ padding: '0 16px', marginBottom: '12px' }}>
+              <div className="ma-tabs-wrap" style={{ padding: '0', marginBottom: '12px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <span style={{ color: 'var(--dz-color-primary-accent, #1e5038)' }}>{Ico.filter(18)}</span>
                   <select
@@ -1222,8 +1218,7 @@ const MobileAdminDashboard = () => {
                 </div>
               </div>
 
-              <main className="ma-main">
-                {filteredOrders.length === 0 ? (
+              {filteredOrders.length === 0 ? (
                   <EmptyState
                     variant="orders"
                     message={orderSearch.trim() ? 'No matching orders found' : 'No orders found for this dentist'}
@@ -1279,29 +1274,26 @@ const MobileAdminDashboard = () => {
                   </div>
                 )}
                 <div style={{ height: 24 }} />
-              </main>
-            </>
+            </main>
           ) : (
             /* ── Dentist cards overview ── */
-            <>
+            <main className="ma-main">
               <SubViewHeader
                 title="Lab Orders"
                 count={dentistOrderGroups.length}
                 onBack={() => { navigateUrlParams({ sub: null, dentist: null }); setOrderSearch(''); }}
                 backLabel="Back to Dentist Management"
-                style={{ padding: '12px 16px 0', marginBottom: '12px' }}
+                style={{ padding: '4px 0 0', marginBottom: '12px' }}
               />
-              <div style={{ padding: '0 16px 12px' }}>
+              <div style={{ padding: '0 0 12px' }}>
                 <DentzySearchBar
                   placeholder={drillDentistOrders ? 'Search patient or case ID...' : 'Search dentist, clinic, case ID...'}
                   value={orderSearch}
                   onChange={(e) => setOrderSearch(e.target.value)}
                   onClear={() => setOrderSearch('')}
-                  style={{ minHeight: '44px' }}
                 />
               </div>
-              <main className="ma-main">
-                {loadingOrders ? (
+              {loadingOrders ? (
                   <div className="ma-loading">
                     {[1, 2, 3].map(i => <div key={i} className="ma-skeleton-card" />)}
                   </div>
@@ -1368,79 +1360,47 @@ const MobileAdminDashboard = () => {
                   </div>
                 )}
                 <div style={{ height: 24 }} />
-              </main>
-            </>
+            </main>
           )}
         </>
       )}
 
       {adminView === 'dentists' && dentistSubView === 'payments' && (
         <>
-          <SubViewHeader
-            title={drillDentistPayments ? formatDoctorName(drillDentistPayments.name) : 'Payments & Billing'}
-            subtitle={drillDentistPayments?.clinicName || undefined}
-            onBack={() => {
-              if (drillDentistPayments) {
-                navigateUrlParams({ dentist: null });
-                setSelectedPaymentIds([]);
-                setPayFilterStatus('all');
-                setPayFilterMode('all');
-                setPayFilterMonth('all');
-                setPaySearch('');
-                setPayFiltersOpen(false);
-              } else {
-                navigateUrlParams({ sub: null, dentist: null });
-                setPaySearch('');
-              }
-            }}
-            backLabel={drillDentistPayments ? 'Back to All Payments' : 'Back to Dentist Management'}
-            rightAction={
-              <select
-                id="ma-dentist-filter-select"
-                aria-label="Filter by dentist"
-                value={drillDentistPayments ? String(drillDentistPayments._id ?? drillDentistPayments.id) : 'all'}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  navigateUrlParams({ dentist: val === 'all' ? null : val });
-                  setPaySearch('');
+          <main className={`ma-main ${drillDentistPayments && selectedPaymentIds.length > 0 ? 'ma-main--batch-active' : ''}`.trim()}>
+            <SubViewHeader
+              title={drillDentistPayments ? formatDoctorName(drillDentistPayments.name) : 'Payments & Billing'}
+              subtitle={drillDentistPayments?.clinicName || undefined}
+              onBack={() => {
+                if (drillDentistPayments) {
+                  navigateUrlParams({ dentist: null });
                   setSelectedPaymentIds([]);
-                }}
-                style={{
-                  border: '1px solid #c2dcd0',
-                  borderRadius: '8px',
-                  padding: '6px 10px',
-                  fontSize: '1rem',
-                  color: '#1a3028',
-                  background: '#fff',
-                  cursor: 'pointer',
-                  maxWidth: '180px',
-                  minHeight: '44px',
-                }}
-              >
-                <option value="all">All Dentists</option>
-                {users.filter(u => u.status === 'approved').map(u => (
-                  <option key={u._id ?? u.id} value={u._id ?? u.id}>
-                    {formatDoctorName(u.name)} {u.clinicName ? `(${u.clinicName})` : ''}
-                  </option>
-                ))}
-              </select>
-            }
-            style={{ padding: '12px 16px 0', marginBottom: '12px' }}
-          />
-          <div style={{ padding: '0 16px 12px' }}>
-            <DentzySearchBar
-              placeholder={drillDentistPayments ? 'Search patient, case ID, ref #...' : 'Search dentist, clinic, case ID...'}
-              value={paySearch}
-              onChange={(e) => setPaySearch(e.target.value)}
-              onClear={() => setPaySearch('')}
-              style={{ minHeight: '44px' }}
+                  setPayFilterStatus('all');
+                  setPayFilterMode('all');
+                  setPayFilterMonth('all');
+                  setPaySearch('');
+                  setPayFiltersOpen(false);
+                } else {
+                  navigateUrlParams({ sub: null, dentist: null });
+                  setPaySearch('');
+                }
+              }}
+              backLabel={drillDentistPayments ? 'Back to All Payments' : 'Back to Dentist Management'}
+              style={{ padding: '4px 0 0', marginBottom: '12px' }}
             />
-          </div>
-          {drillDentistPayments ? (
-            /* ── Drill-down: single dentist's payments ── */
-            <>
-              {/* Compact Collapsible Filters Toggle + Quick Select All */}
-              <div style={{ padding: '0 16px 10px' }}>
+            <div style={{ padding: '0 0 12px' }}>
+              <DentzySearchBar
+                placeholder={drillDentistPayments ? 'Search patient, case ID, ref #...' : 'Search dentist, clinic, case ID...'}
+                value={paySearch}
+                onChange={(e) => setPaySearch(e.target.value)}
+                onClear={() => setPaySearch('')}
+              />
+            </div>
+            {drillDentistPayments ? (
+              /* ── Drill-down: single dentist's payments ── */
+              <>
+                {/* Compact Collapsible Filters Toggle + Quick Select All */}
+                <div style={{ padding: '0 0 10px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
                   <button
                     type="button"
@@ -1649,7 +1609,6 @@ const MobileAdminDashboard = () => {
                 )}
               </div>
 
-              <main className={`ma-main ${selectedPaymentIds.length > 0 ? 'ma-main--batch-active' : ''}`.trim()}>
                 {filteredPaymentsForDrill.length === 0 ? (
                   <EmptyState
                     variant="payments"
@@ -1754,59 +1713,40 @@ const MobileAdminDashboard = () => {
                   </div>
                 )}
                 <div style={{ height: 24 }} />
-              </main>
+              </>
+            ) : (
+              /* ── Dentist cards overview for payments ── */
+              <>
 
-              {/* Floating Batch Action Bar */}
-              <BatchFloatingBar
-                count={selectedPaymentIds.length}
-                totalAmount={filteredPaymentsForDrill
-                  .filter(p => selectedPaymentIds.includes(p.id || p._id))
-                  .reduce((s, p) => s + (Number(p.amount) || 0), 0)}
-                onDeselect={() => setSelectedPaymentIds([])}
-                onSettle={() => {
-                  setBatchPayForm({ mode: 'Cash', referenceNumber: '', notes: '', status: 'Paid' });
-                  setBatchPayError('');
-                  setBatchPayModalOpen(true);
-                }}
-                settleLabel={`Settle (${selectedPaymentIds.length})`}
-                variant="fixed"
-                isMobile={true}
-              />
-            </>
-          ) : (
-            /* ── Dentist cards overview for payments ── */
-            <>
+                {/* #57 — Total summary bar */}
+                {paymentData.summary && (
+                  <div style={{ padding: '4px 0 0' }}>
+                    <DentzyKpiRow
+                      className="ma-kpi-row ma-kpi-row--3"
+                      style={{ marginBottom: '8px' }}
+                      items={[
+                        {
+                          key: 'totalBilled',
+                          label: 'Total Billed',
+                          value: formatINR(paymentData.summary.totalBilled || 0),
+                        },
+                        {
+                          key: 'collected',
+                          label: 'Collected',
+                          value: formatINR(paymentData.summary.totalCollected || 0),
+                          tone: 'success',
+                        },
+                        {
+                          key: 'outstanding',
+                          label: 'Outstanding',
+                          value: formatINR((paymentData.summary.totalBilled || 0) - (paymentData.summary.totalCollected || 0)),
+                          tone: 'warning',
+                        },
+                      ]}
+                    />
+                  </div>
+                )}
 
-              {/* #57 — Total summary bar */}
-              {paymentData.summary && (
-                <div style={{ padding: '4px 16px 0' }}>
-                  <DentzyKpiRow
-                    className="ma-kpi-row ma-kpi-row--3"
-                    style={{ marginBottom: '8px' }}
-                    items={[
-                      {
-                        key: 'totalBilled',
-                        label: 'Total Billed',
-                        value: formatINR(paymentData.summary.totalBilled || 0),
-                      },
-                      {
-                        key: 'collected',
-                        label: 'Collected',
-                        value: formatINR(paymentData.summary.totalCollected || 0),
-                        tone: 'success',
-                      },
-                      {
-                        key: 'outstanding',
-                        label: 'Outstanding',
-                        value: formatINR((paymentData.summary.totalBilled || 0) - (paymentData.summary.totalCollected || 0)),
-                        tone: 'warning',
-                      },
-                    ]}
-                  />
-                </div>
-              )}
-
-              <main className="ma-main">
                 {loadingPayments ? (
                   <div className="ma-loading">
                     {[1, 2, 3].map(i => <div key={i} className="ma-skeleton-card" />)}
@@ -1886,8 +1826,27 @@ const MobileAdminDashboard = () => {
                   </div>
                 )}
                 <div style={{ height: 24 }} />
-              </main>
-            </>
+              </>
+            )}
+          </main>
+
+          {/* Floating Batch Action Bar */}
+          {drillDentistPayments && (
+            <BatchFloatingBar
+              count={selectedPaymentIds.length}
+              totalAmount={filteredPaymentsForDrill
+                .filter(p => selectedPaymentIds.includes(p.id || p._id))
+                .reduce((s, p) => s + (Number(p.amount) || 0), 0)}
+              onDeselect={() => setSelectedPaymentIds([])}
+              onSettle={() => {
+                setBatchPayForm({ mode: 'Cash', referenceNumber: '', notes: '', status: 'Paid' });
+                setBatchPayError('');
+                setBatchPayModalOpen(true);
+              }}
+              settleLabel={`Settle (${selectedPaymentIds.length})`}
+              variant="fixed"
+              isMobile={true}
+            />
           )}
         </>
       )}
@@ -1922,33 +1881,31 @@ const MobileAdminDashboard = () => {
       )}
 
       {adminView === 'staff' && staffSubView && (
-        <>
+        <main className="ma-main">
           <SubViewHeader
             title={STAFF_SUBVIEW_TITLES[staffSubView] || 'Staff Management'}
             onBack={() => navigateUrlParams({ staffSub: null })}
             backLabel="Back to Staff Management"
-            style={{ padding: '0 16px', marginBottom: '8px' }}
+            style={{ padding: 0, marginBottom: '8px' }}
           />
 
-          <main className="ma-main">
-            <StaffManagementView
-              authFetch={authFetch}
-              ADMIN_API={ADMIN_API}
-              showToast={showToast}
-              staffList={staffList}
-              loadingStaff={loadingStaff}
-              staffSearch={staffSearch}
-              setStaffSearch={setStaffSearch}
-              fetchStaff={fetchStaff}
-              setStaffList={setStaffList}
-              Ico={Ico}
-              setConfirmConfig={setConfirmConfig}
-              activeSubView={staffSubView}
-              onSubViewChange={setStaffSubView}
-              hideSubNav={true}
-            />
-          </main>
-        </>
+          <StaffManagementView
+            authFetch={authFetch}
+            ADMIN_API={ADMIN_API}
+            showToast={showToast}
+            staffList={staffList}
+            loadingStaff={loadingStaff}
+            staffSearch={staffSearch}
+            setStaffSearch={setStaffSearch}
+            fetchStaff={fetchStaff}
+            setStaffList={setStaffList}
+            Ico={Ico}
+            setConfirmConfig={setConfirmConfig}
+            activeSubView={staffSubView}
+            onSubViewChange={setStaffSubView}
+            hideSubNav={true}
+          />
+        </main>
       )}
 
       {/* ── Settings Landing View (subView === null) ── */}

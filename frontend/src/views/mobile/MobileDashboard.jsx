@@ -491,7 +491,6 @@ const MobileDashboard = () => {
             onChange={(e) => setSearch(e.target.value)}
             onClear={() => setSearch('')}
             onKeyDown={(e) => e.key === 'Enter' && fetchOrders()}
-            style={{ minHeight: '44px' }}
           />
           <div className="m-orders-filter-wrap">
             <TwentyFirstSegmentedTabs
@@ -602,7 +601,6 @@ const MobileDashboard = () => {
             value={paySearch}
             onChange={(e) => setPaySearch(e.target.value)}
             onClear={() => setPaySearch('')}
-            style={{ minHeight: '44px' }}
           />
         </div>
 

@@ -78,16 +78,30 @@
 }
 
 @media (max-width: 767px) {
-  .dz-search-input {
-    font-size: 1rem;
+  .dz-search-bar {
+    height: 38px;
+    min-height: 38px;
+    padding: 0 11px;
+    gap: 7px;
+    border-radius: 10px;
   }
 
-  .dz-search-input::placeholder {
+  .dz-search-bar .dz-search-input {
     font-size: 1rem;
+    min-height: 0;
+    height: 36px;
+    padding: 0;
+    line-height: 1.25;
+  }
+
+  .dz-search-bar .dz-search-input::placeholder {
+    font-size: 0.875rem;
   }
 
   .dz-search-clear {
     min-width: 44px;
     min-height: 44px;
+    margin: -3px -10px -3px 0;
+    padding: 0;
   }
 }

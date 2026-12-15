@@ -193,4 +193,83 @@ describe('Admin & Staff Mobile Safe Areas, Back Stack, Dynamic Pills & Error Sta
     assert.match(rec, /navigateUrlParams/);
     assert.match(rec, /lastFetchedDrillRef/);
   });
+
+  it('wraps SubViewHeader and DentzySearchBar inside <main className="...ma-main..."> across Dentists and Staff subviews for unified scrolling', () => {
+    const adm = readSrc('views/mobile/MobileAdminDashboard.jsx');
+    const sliceBetween = (src, startMarker, endMarker) => {
+      const start = src.indexOf(startMarker);
+      assert.notEqual(start, -1, `Expected marker not found: ${startMarker}`);
+      const end = src.indexOf(endMarker, start + startMarker.length);
+      assert.ok(end > start, `Expected end marker after start: ${endMarker}`);
+      return src.slice(start, end);
+    };
+
+    const assertUnifiedScroll = (section, name, expectedMainCount = 1) => {
+      const mainTagRe = /<main\b[^>]*className=[^>]*\bma-main\b[^>]*>/g;
+      const mainMatches = [...section.matchAll(mainTagRe)];
+      assert.equal(mainMatches.length, expectedMainCount, `${name} should have ${expectedMainCount} unified ma-main container(s)`);
+
+      const mainBlocks = section.match(/<main\b[^>]*className=[^>]*\bma-main\b[^>]*>[\s\S]*?<\/main>/g) || [];
+      assert.equal(mainBlocks.length, expectedMainCount, `${name} ma-main block(s) should close cleanly`);
+
+      const firstMainIdx = mainMatches[0].index;
+      const firstHeaderIdx = section.indexOf('<SubViewHeader');
+      const firstSearchIdx = section.indexOf('<DentzySearchBar');
+      assert.notEqual(firstHeaderIdx, -1, `${name} missing <SubViewHeader`);
+      assert.ok(firstMainIdx < firstHeaderIdx, `${name}: <main ...ma-main> must appear before <SubViewHeader`);
+      if (firstSearchIdx !== -1) {
+        assert.ok(firstMainIdx < firstSearchIdx, `${name}: <main ...ma-main> must appear before <DentzySearchBar`);
+      }
+
+      const joinedBlocks = mainBlocks.join('\n');
+      assert.equal(
+        (joinedBlocks.match(/<SubViewHeader/g) || []).length,
+        (section.match(/<SubViewHeader/g) || []).length,
+        `${name}: every <SubViewHeader must sit inside <main ...ma-main>`
+      );
+      assert.equal(
+        (joinedBlocks.match(/<DentzySearchBar/g) || []).length,
+        (section.match(/<DentzySearchBar/g) || []).length,
+        `${name}: every <DentzySearchBar must sit inside <main ...ma-main>`
+      );
+    };
+
+    const usersSection = sliceBetween(adm, "dentistSubView === 'users'", "dentistSubView === 'orders'");
+    assertUnifiedScroll(usersSection, 'Dentists -> Users', 1);
+
+    const ordersSection = sliceBetween(adm, "dentistSubView === 'orders'", "dentistSubView === 'payments'");
+    assertUnifiedScroll(ordersSection, 'Dentists -> Orders (drill & overview)', 2);
+
+    const paymentsSection = sliceBetween(adm, "dentistSubView === 'payments'", "adminView === 'staff' && !staffSubView");
+    assertUnifiedScroll(paymentsSection, 'Dentists -> Payments', 1);
+    const payCloseMainIdx = paymentsSection.lastIndexOf('</main>');
+    const batchBarIdx = paymentsSection.indexOf('<BatchFloatingBar');
+    assert.ok(batchBarIdx > payCloseMainIdx, 'Dentists -> Payments: BatchFloatingBar must stay fixed outside </main>');
+
+    const staffSubSection = sliceBetween(adm, "adminView === 'staff' && staffSubView", "adminView === 'settings' && !settingsSubView");
+    assertUnifiedScroll(staffSubSection, 'Staff -> SubView', 1);
+  });
+
+  it('removes All Dentists dropdown from Payments SubViewHeader and uses slim 38px mobile DentzySearchBar', () => {
+    const adm = readSrc('views/mobile/MobileAdminDashboard.jsx');
+    assert.doesNotMatch(adm, /ma-dentist-filter-select/);
+    assert.doesNotMatch(adm, /All Dentists/);
+
+    for (const rel of [
+      'views/mobile/MobileAdminDashboard.jsx',
+      'views/mobile/MobileDashboard.jsx',
+      'staff/common/ProductionStaffView.jsx',
+    ]) {
+      const src = readSrc(rel);
+      const searchBars = src.match(/<DentzySearchBar[\s\S]*?\/>/g) || [];
+      assert.ok(searchBars.length > 0, `${rel} should render DentzySearchBar`);
+      for (const bar of searchBars) {
+        assert.doesNotMatch(bar, /minHeight:\s*['"]44px['"]/, `${rel} should not inflate DentzySearchBar with inline minHeight: 44px`);
+      }
+    }
+
+    const searchCss = readSrc('components/common/DentzySearchBar.css');
+    assert.match(searchCss, /@media\s*\(max-width:\s*767px\)[\s\S]*?\.dz-search-bar\s*\{[^}]*height:\s*38px/);
+    assert.match(searchCss, /@media\s*\(max-width:\s*767px\)[\s\S]*?\.dz-search-bar\s+\.dz-search-input\s*\{[^}]*min-height:\s*0/);
+  });
 });

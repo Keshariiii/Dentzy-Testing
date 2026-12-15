@@ -480,7 +480,7 @@ export default function ProductionStaffView({ departmentName = 'Production', tit
                 onChange={(e) => setPendingSearch(e.target.value)}
                 onClear={() => setPendingSearch('')}
                 placeholder="Search pending cases, patient, dentist, or notes..."
-                style={{ flex: '1 1 220px', minWidth: 0, minHeight: '44px' }}
+                style={{ flex: '1 1 220px', minWidth: 0 }}
               />
               <div className="sd-filter-group" style={{ display: 'flex', gap: '4px' }}>
                 <button
@@ -595,7 +595,6 @@ export default function ProductionStaffView({ departmentName = 'Production', tit
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onClear={() => setSearchQuery('')}
                 placeholder="Search by Case ID, patient, dentist, clinic, or notes..."
-                style={{ minHeight: '44px' }}
               />
 
               {/* Status Filter Pills */}
