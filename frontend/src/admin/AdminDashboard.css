@@ -1006,7 +1006,11 @@
 .ad-pay-btn-confirm:disabled { opacity: 0.6; cursor: not-allowed; }
 
 /* Responsive */
-@media (max-width: 768px) {
+@media (max-width: 767px) {
+  .ad-sort-select {
+    min-height: 44px;
+    font-size: 1rem;
+  }
   .ad-pay-filters {
     flex-direction: column;
     align-items: stretch;
@@ -1014,12 +1018,12 @@
   .ad-pay-form-group input,
   .ad-pay-form-group select {
     min-height: 44px;
-    font-size: 0.88rem;
+    font-size: 1rem;
   }
   .ad-pay-btn-cancel,
   .ad-pay-btn-confirm {
     min-height: 44px;
-    font-size: 0.84rem;
+    font-size: 0.9rem;
   }
   .ad-pay-form-row {
     grid-template-columns: 1fr;

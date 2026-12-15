@@ -125,8 +125,8 @@ describe('Admin Staff Management (Members, Inventory, Attendance, Metrics) & Sta
     assert.match(inventorySection, /<DentzySearchBar/);
     assert.match(metricsSection, /<DentzySearchBar/);
 
-    const designationGroupsBlock = sliceBetween(src, 'const designationGroups = useMemo', '/* ── Shared Styles');
-    assert.match(designationGroupsBlock, /staffSearch/);
+    const filteredStaffBlock = sliceBetween(src, 'const filteredStaff = useMemo', '/* ── Shared Styles');
+    assert.match(filteredStaffBlock, /staffSearch/);
   });
 
   it('keeps Staff Portal dashboards and StaffSettingsView untouched (no navbar search)', () => {

@@ -994,7 +994,7 @@ const MobileAdminDashboard = () => {
           ───────────────────────────────────────────────────────────── */}
       {adminView === 'dentists' && !dentistSubView && (
         /* Dentist Landing Page inside unified ma-main scroll container */
-        <main className="ma-main" style={{ paddingTop: '4px' }}>
+        <main className="ma-main">
           <h2 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--dz-color-charcoal)', margin: '0 0 14px' }}>Dentist Management</h2>
           <div style={{ display: 'grid', gap: '12px' }}>
             <TwentyFirstNavCard
@@ -1048,7 +1048,7 @@ const MobileAdminDashboard = () => {
             count={statsLoaded || users.length > 0 ? (stats.total || users.length) : undefined}
             onBack={() => navigateUrlParams({ sub: null, tab: null, dentist: null })}
             backLabel="Back to Dentists"
-            style={{ padding: '4px 0 0', marginBottom: '12px' }}
+            style={{ padding: 0, marginBottom: '12px' }}
           />
 
           {/* Search Bar */}
@@ -1187,7 +1187,7 @@ const MobileAdminDashboard = () => {
                 subtitle={drillDentistOrders.clinicName || undefined}
                 onBack={() => { navigateUrlParams({ dentist: null }); setOrderFilter('all'); setOrderSearch(''); }}
                 backLabel="Back to Lab Orders"
-                style={{ padding: '4px 0 0', marginBottom: '12px' }}
+                style={{ padding: 0, marginBottom: '12px' }}
               />
 
               <div style={{ padding: '0 0 12px' }}>
@@ -1283,7 +1283,7 @@ const MobileAdminDashboard = () => {
                 count={dentistOrderGroups.length}
                 onBack={() => { navigateUrlParams({ sub: null, dentist: null }); setOrderSearch(''); }}
                 backLabel="Back to Dentist Management"
-                style={{ padding: '4px 0 0', marginBottom: '12px' }}
+                style={{ padding: 0, marginBottom: '12px' }}
               />
               <div style={{ padding: '0 0 12px' }}>
                 <DentzySearchBar
@@ -1386,7 +1386,7 @@ const MobileAdminDashboard = () => {
                 }
               }}
               backLabel={drillDentistPayments ? 'Back to All Payments' : 'Back to Dentist Management'}
-              style={{ padding: '4px 0 0', marginBottom: '12px' }}
+              style={{ padding: 0, marginBottom: '12px' }}
             />
             <div style={{ padding: '0 0 12px' }}>
               <DentzySearchBar
@@ -1856,7 +1856,7 @@ const MobileAdminDashboard = () => {
           ───────────────────────────────────────────────────────────── */}
       {adminView === 'staff' && !staffSubView && (
         /* Staff Landing Page with 4 sub-section cards */
-        <main className="ma-main" style={{ paddingTop: '4px' }}>
+        <main className="ma-main">
           <h2 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--dz-color-charcoal)', margin: '0 0 12px' }}>Staff Management</h2>
           <div style={{ display: 'grid', gap: '12px' }}>
             {[
@@ -1910,7 +1910,7 @@ const MobileAdminDashboard = () => {
 
       {/* ── Settings Landing View (subView === null) ── */}
       {adminView === 'settings' && !settingsSubView && (
-        <main className="ma-main" style={{ paddingTop: '16px' }}>
+        <main className="ma-main">
           <div style={{ maxWidth: '520px', margin: '0 auto', width: '100%', display: 'flex', flexDirection: 'column' }}>
             <div style={{ marginBottom: '16px' }}>
               <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--dz-color-charcoal, #1a3028)', margin: '0 0 4px' }}>Settings & Analytics</h2>
@@ -1954,7 +1954,7 @@ const MobileAdminDashboard = () => {
 
       {/* ── Settings Sub-Views (subView !== null) ── */}
       {adminView === 'settings' && settingsSubView && (
-        <main className="ma-main" style={{ paddingTop: '14px' }}>
+        <main className="ma-main">
           <div style={{ maxWidth: '520px', margin: '0 auto', width: '100%', display: 'flex', flexDirection: 'column' }}>
             {/* Aligned Back Header */}
             <SubViewHeader

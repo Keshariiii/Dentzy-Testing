@@ -62,9 +62,9 @@
 }
 
 .dz-row-card__avatar--muted {
-  background: #f1f5f9;
-  color: #475569;
-  border: 1px solid #e2e8f0;
+  background: var(--dz-color-surface-tint, #eef6f2);
+  color: var(--dz-color-sage-muted, #4a7060);
+  border: 1px solid var(--dz-color-border-mint, #d4ddd8);
 }
 
 .dz-row-card__info {
@@ -256,7 +256,7 @@
 /* Clinical Workflow Statuses */
 .dz-pill--wf-completed   { background: #e6f0ec; color: var(--dz-color-primary-accent); border: 1px solid rgba(30, 80, 56, 0.18); }
 .dz-pill--wf-in-progress { background: #dbeafe; color: #1e40af; border: 1px solid rgba(59, 130, 246, 0.18); }
-.dz-pill--wf-pending     { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+.dz-pill--wf-pending     { background: var(--dz-color-surface-tint, #eef6f2); color: var(--dz-color-sage-muted, #4a7060); border: 1px solid var(--dz-color-border-mint, #d4ddd8); }
 .dz-pill--wf-cancelled   { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
 
 /* Financial Payment Statuses */
@@ -269,7 +269,7 @@
 .dz-pill--orders         { background: var(--dz-color-surface-tint, #eef6f2); color: var(--dz-color-primary-accent, #1e5038); font-weight: 700; }
 .dz-pill--priority-urgent{ background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; font-weight: 700; }
 .dz-pill--priority-high  { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; font-weight: 700; }
-.dz-pill--priority-normal{ background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+.dz-pill--priority-normal{ background: var(--dz-color-surface-tint, #eef6f2); color: var(--dz-color-sage-muted, #4a7060); border: 1px solid var(--dz-color-border-mint, #d4ddd8); }
 .dz-pill--mode-cash      { background: #dcfce7; color: #15803d; border: 1px solid rgba(22, 163, 74, 0.22); font-weight: 700; }
 .dz-pill--mode-upi       { background: #e8f5ee; color: #1e5038; border: 1px solid rgba(30, 80, 56, 0.2); font-weight: 700; }
 .dz-pill--mode-cheque    { background: #fef3c7; color: #b45309; border: 1px solid rgba(245, 158, 11, 0.25); font-weight: 700; }

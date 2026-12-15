@@ -5,10 +5,11 @@
  * Ponytail: one component, shared by desktop + mobile.
  * Impeccable: no emojis, no card borders (shadows only), premium micro-animations.
  */
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useContext } from 'react';
 import TwentyFirstIconButton from '../components/ui/twentyfirst-icon-button';
+import { AdminAuthContext } from './AdminAuthContext';
 import { formatOrderDateTime } from '../utils/format';
-import { CANONICAL_STAFF_DESIGNATIONS } from '../utils/roles';
+import { CANONICAL_STAFF_DESIGNATIONS, isExecutiveRole } from '../utils/roles';
 import { safeShowPicker } from '../utils/appleCompat';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { AttendanceRowsSkeleton, StaffRowSkeleton } from '../components/SkeletonBlocks';
@@ -43,13 +44,29 @@ const StaffManagementView = ({
   fetchStaff, setStaffList, Ico, setConfirmConfig,
   activeSubView, onSubViewChange, hideSubNav = false,
 }) => {
+  const adminAuth = useContext(AdminAuthContext);
+  const currentAdmin = adminAuth?.admin || null;
+  const callerIsExecutive = Boolean(
+    currentAdmin?.isExecutiveStaff || (currentAdmin?.designation && isExecutiveRole(currentAdmin.designation))
+  );
+  const canManageStaff = (target) => !isExecutiveRole(target?.designation) || callerIsExecutive;
+  const isSelfStaff = (target) => Boolean(
+    currentAdmin?.id && target?.id && String(currentAdmin.id) === String(target.id)
+  );
+  const assignableDesignations = useMemo(
+    () => DESIGNATIONS.filter((d) => callerIsExecutive || !isExecutiveRole(d)),
+    [callerIsExecutive]
+  );
+  const defaultCreateDesignation = useMemo(
+    () => assignableDesignations.find((d) => !isExecutiveRole(d)) || assignableDesignations[0] || 'Receptionist',
+    [assignableDesignations]
+  );
+
   const [internalSubView, setInternalSubView] = useState('members');
   const subView = activeSubView !== undefined ? activeSubView : internalSubView;
   const setSubView = onSubViewChange || setInternalSubView;
   const hookIsMobile = useIsMobile();
   const isMobileView = Boolean(hideSubNav || hookIsMobile);
-  const [selectedStaffModal, setSelectedStaffModal] = useState(null);
-  const [attendanceActionStaff, setAttendanceActionStaff] = useState(null);
   const [staffStatusFilter, setStaffStatusFilter] = useState('all'); // 'all' | 'active' | 'inactive'
   const [staffSortOrder, setStaffSortOrder] = useState('desc');
   const [attendanceSearch, setAttendanceSearch] = useState('');
@@ -63,7 +80,7 @@ const StaffManagementView = ({
 
   // ── Create Staff Modal ──────────────────────────────────────────────────
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [createForm, setCreateForm] = useState({ displayName: '', username: '', password: '', email: '', designation: CANONICAL_STAFF_DESIGNATIONS[0] });
+  const [createForm, setCreateForm] = useState({ displayName: '', username: '', password: '', email: '', designation: 'Receptionist' });
   const [createError, setCreateError] = useState('');
   const [createSaving, setCreateSaving] = useState(false);
 
@@ -93,7 +110,7 @@ const StaffManagementView = ({
       if (res.ok) {
         showToast(data.message || 'Staff account created.');
         setShowCreateModal(false);
-        setCreateForm({ displayName: '', username: '', password: '', email: '', designation: CANONICAL_STAFF_DESIGNATIONS[0] });
+        setCreateForm({ displayName: '', username: '', password: '', email: '', designation: defaultCreateDesignation });
         fetchStaff();
       } else {
         setCreateError(data.message || 'Failed to create staff.');
@@ -140,8 +157,6 @@ const StaffManagementView = ({
             showToast(data.message || 'Staff deleted.');
             if (attendanceStaff?.id === staff.id) setAttendanceStaff(null);
             if (editStaff?.id === staff.id) setEditStaff(null);
-            if (selectedStaffModal?.id === staff.id) setSelectedStaffModal(null);
-            if (attendanceActionStaff?.id === staff.id) setAttendanceActionStaff(null);
             fetchStaff();
           } else {
             showToast(data.message || 'Failed', 'error');
@@ -324,7 +339,7 @@ const StaffManagementView = ({
 
   const openEditModal = (s) => {
     setEditStaff(s);
-    setEditForm({ displayName: s.displayName || '', email: s.email || '', designation: s.designation || CANONICAL_STAFF_DESIGNATIONS[0] });
+    setEditForm({ displayName: s.displayName || '', email: s.email || '', designation: s.designation || defaultCreateDesignation });
     setEditError('');
   };
 
@@ -404,8 +419,8 @@ const StaffManagementView = ({
   /* ── Shared Styles ─────────────────────────────────────────────────────── */
   const inputStyle = {
     padding: '8px 12px', borderRadius: '8px', border: '1px solid #d4ddd8',
-    background: '#ffffff', color: '#1a3028', fontSize: '0.82rem', outline: 'none',
-    boxSizing: 'border-box',
+    background: '#ffffff', color: '#1a3028', fontSize: isMobileView ? '1rem' : '0.82rem',
+    minHeight: isMobileView ? '44px' : undefined, outline: 'none', boxSizing: 'border-box',
   };
 
   const modalActionBtnStyle = {
@@ -501,7 +516,11 @@ const StaffManagementView = ({
                 icon={Ico.userPlus ? Ico.userPlus(18) : (Ico.plus ? Ico.plus(18) : null)}
                 title="Add Staff"
                 ariaLabel="Add Staff"
-                onClick={() => setShowCreateModal(true)}
+                onClick={() => {
+                  setCreateForm({ displayName: '', username: '', password: '', email: '', designation: defaultCreateDesignation });
+                  setCreateError('');
+                  setShowCreateModal(true);
+                }}
                 variant="primary"
                 size="md"
               />
@@ -529,13 +548,15 @@ const StaffManagementView = ({
                     ? 'Try adjusting your search query.'
                     : staffStatusFilter === 'inactive'
                       ? undefined
-                      : 'Click "+ Add Staff" to create accounts.'
+                      : 'Tap + Add Staff above to create accounts.'
                 }
               />
             ) : (
               <div className="ad-user-list">
                 {filteredStaff.map((s) => {
                   const isActive = s.status === 'active';
+                  const editable = canManageStaff(s);
+                  const selfAccount = isSelfStaff(s);
                   return (
                     <DentzyRowCard
                       key={s.id}
@@ -552,7 +573,7 @@ const StaffManagementView = ({
                       subtitle={`@${s.username}${s.email ? ` · ${s.email}` : ''}`}
                       dateIcon={Ico.clock(12)}
                       dateText={formatOrderDateTime(s.createdAt)}
-                      onClick={() => setSelectedStaffModal(s)}
+                      onClick={isMobileView ? () => openEditModal(s) : undefined}
                       rightPills={
                         <>
                           {s.designation && <DentzyStatusPill label={s.designation} type="clinic" />}
@@ -562,60 +583,77 @@ const StaffManagementView = ({
                       }
                       actions={
                         isMobileView ? undefined : (
-                          isActive ? (
-                            <>
-                              <TwentyFirstIconButton
-                                icon={Ico.pencil(14)}
-                                title="Edit Staff"
-                                ariaLabel={`Edit ${s.displayName}`}
-                                onClick={() => openEditModal(s)}
-                                size="sm"
-                                variant="soft"
-                              />
-                              <TwentyFirstIconButton
-                                icon={Ico.power(14)}
-                                title="Deactivate Staff"
-                                ariaLabel="Deactivate"
-                                onClick={() => handleToggleStatus(s)}
-                                size="sm"
-                                variant="secondary"
-                              />
-                              <TwentyFirstIconButton
-                                icon={Ico.trash(14)}
-                                title="Archive / Deactivate Staff"
-                                ariaLabel={`Delete ${s.displayName}`}
-                                onClick={() => handleDeleteStaff(s)}
-                                size="sm"
-                                variant="danger"
-                              />
-                            </>
+                          editable ? (
+                            isActive ? (
+                              <>
+                                <TwentyFirstIconButton
+                                  icon={Ico.pencil(14)}
+                                  title="Edit Staff"
+                                  ariaLabel={`Edit ${s.displayName}`}
+                                  onClick={() => openEditModal(s)}
+                                  size="sm"
+                                  variant="soft"
+                                />
+                                {!selfAccount && (
+                                  <>
+                                    <TwentyFirstIconButton
+                                      icon={Ico.power(14)}
+                                      title="Deactivate Staff"
+                                      ariaLabel="Deactivate"
+                                      onClick={() => handleToggleStatus(s)}
+                                      size="sm"
+                                      variant="secondary"
+                                    />
+                                    <TwentyFirstIconButton
+                                      icon={Ico.trash(14)}
+                                      title="Archive / Deactivate Staff"
+                                      ariaLabel={`Delete ${s.displayName}`}
+                                      onClick={() => handleDeleteStaff(s)}
+                                      size="sm"
+                                      variant="danger"
+                                    />
+                                  </>
+                                )}
+                              </>
+                            ) : (
+                              <>
+                                <TwentyFirstIconButton
+                                  icon={Ico.history(14)}
+                                  title="View Attendance History"
+                                  ariaLabel={`Attendance history for ${s.displayName}`}
+                                  onClick={() => { setSelectedStaffForHistory(s); setSubView('attendance'); }}
+                                  size="sm"
+                                  variant="secondary"
+                                />
+                                <TwentyFirstIconButton
+                                  icon={Ico.pencil(14)}
+                                  title="Edit / Reset Password"
+                                  ariaLabel={`Edit ${s.displayName}`}
+                                  onClick={() => openEditModal(s)}
+                                  size="sm"
+                                  variant="soft"
+                                />
+                                {!selfAccount && (
+                                  <TwentyFirstIconButton
+                                    icon={Ico.power(14)}
+                                    title="Reactivate Staff"
+                                    ariaLabel={`Reactivate ${s.displayName}`}
+                                    onClick={() => handleToggleStatus(s)}
+                                    size="sm"
+                                    variant="success"
+                                  />
+                                )}
+                              </>
+                            )
                           ) : (
-                            <>
-                              <TwentyFirstIconButton
-                                icon={Ico.history(14)}
-                                title="View Attendance History"
-                                ariaLabel={`Attendance history for ${s.displayName}`}
-                                onClick={() => { setSelectedStaffForHistory(s); setSubView('attendance'); }}
-                                size="sm"
-                                variant="secondary"
-                              />
-                              <TwentyFirstIconButton
-                                icon={Ico.pencil(14)}
-                                title="Edit / Reset Password"
-                                ariaLabel={`Edit ${s.displayName}`}
-                                onClick={() => openEditModal(s)}
-                                size="sm"
-                                variant="soft"
-                              />
-                              <TwentyFirstIconButton
-                                icon={Ico.power(14)}
-                                title="Reactivate Staff"
-                                ariaLabel={`Reactivate ${s.displayName}`}
-                                onClick={() => handleToggleStatus(s)}
-                                size="sm"
-                                variant="success"
-                              />
-                            </>
+                            <TwentyFirstIconButton
+                              icon={Ico.history(14)}
+                              title="View Attendance History"
+                              ariaLabel={`Attendance history for ${s.displayName}`}
+                              onClick={() => { setSelectedStaffForHistory(s); setSubView('attendance'); }}
+                              size="sm"
+                              variant="secondary"
+                            />
                           )
                         )
                       }
@@ -655,7 +693,7 @@ const StaffManagementView = ({
                 size="md"
                 style={{ marginBottom: '16px' }}
               />
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px', flexWrap: 'wrap' }}>
                 <h4 style={{ margin: 0, color: '#1a3028' }}>{selectedStaffForHistory.displayName} - Attendance History</h4>
                 <input type="month" value={attendanceMonth} placeholder="Select Month" data-empty={!attendanceMonth} onClick={safeShowPicker} onChange={e => setAttendanceMonth(e.target.value)}
                   style={{ ...inputStyle, width: 'auto', maxWidth: '180px', cursor: 'pointer' }} />
@@ -700,7 +738,11 @@ const StaffManagementView = ({
                   avatarText={s.displayName || 'S'}
                   title={s.displayName}
                   subtitle={`@${s.username}`}
-                  onClick={() => setAttendanceActionStaff(s)}
+                  onClick={isMobileView ? () => {
+                    setAttendanceStaff(s);
+                    setAttendanceDate(new Date().toISOString().slice(0, 10));
+                    setAttendanceStatus('Present');
+                  } : undefined}
                   rightPills={
                     isMobileView ? (
                       <>
@@ -901,24 +943,24 @@ const StaffManagementView = ({
         <div className="ad-pay-modal-body" style={{ padding: '4px 0' }}>
           <div className="ad-pay-form-group">
             <label>Display Name</label>
-            <input type="text" placeholder="e.g. Rahul Sharma" value={createForm.displayName}
+            <input type="text" placeholder="e.g. Deepak Joshi" value={createForm.displayName}
               onChange={e => setCreateForm(f => ({ ...f, displayName: e.target.value }))} />
           </div>
           <div className="ad-pay-form-group">
             <label>Email</label>
-            <input type="email" placeholder="e.g. rahul@example.com" value={createForm.email}
+            <input type="email" placeholder="e.g. deepak@dentzy.in" value={createForm.email}
               onChange={e => setCreateForm(f => ({ ...f, email: e.target.value }))} />
           </div>
           <div className="ad-pay-form-group">
             <label>Designation</label>
             <select value={createForm.designation}
               onChange={e => setCreateForm(f => ({ ...f, designation: e.target.value }))}>
-              {DESIGNATIONS.map(d => <option key={d} value={d}>{d}</option>)}
+              {assignableDesignations.map(d => <option key={d} value={d}>{d}</option>)}
             </select>
           </div>
           <div className="ad-pay-form-group">
             <label>Username</label>
-            <input type="text" placeholder="e.g. rahul_tech" value={createForm.username}
+            <input type="text" placeholder="e.g. deepak_tech" value={createForm.username}
               onChange={e => setCreateForm(f => ({ ...f, username: e.target.value }))} />
           </div>
           <div className="ad-pay-form-group">
@@ -957,11 +999,11 @@ const StaffManagementView = ({
               <label>Status</label>
               <div style={{ display: 'flex', gap: '8px' }}>
                 {['Present', 'Absent', 'Half-day'].map(st => (
-                  <button key={st} onClick={() => setAttendanceStatus(st)}
+                  <button key={st} type="button" onClick={() => setAttendanceStatus(st)}
                     style={{
-                      flex: 1, padding: '10px', borderRadius: '8px', border: 'none', cursor: 'pointer',
-                      fontWeight: 600, fontSize: '0.82rem', transition: 'all 0.2s',
-                      background: attendanceStatus === st ? (st === 'Present' ? '#16a34a' : st === 'Half-day' ? '#d97706' : '#dc2626') : '#f0f7f3',
+                      flex: 1, minHeight: '44px', padding: '10px', borderRadius: '8px', border: 'none', cursor: 'pointer',
+                      fontWeight: 600, fontSize: '0.84rem', transition: 'all 0.2s',
+                      background: attendanceStatus === st ? (st === 'Present' ? '#16a34a' : st === 'Half-day' ? '#d97706' : '#b91c1c') : '#f0f7f3',
                       color: attendanceStatus === st ? '#fff' : '#4a7060',
                     }}>
                     {st}
@@ -969,6 +1011,18 @@ const StaffManagementView = ({
                 ))}
               </div>
             </div>
+            <button
+              type="button"
+              style={{ ...modalActionBtnStyle, background: '#ffffff', color: '#1a3028', border: '1px solid #d4ddd8', marginTop: '6px' }}
+              onClick={() => {
+                const target = attendanceStaff;
+                setAttendanceStaff(null);
+                setSelectedStaffForHistory(target);
+              }}
+            >
+              {Ico.history ? Ico.history(16) : null}
+              <span>View Attendance History</span>
+            </button>
           </div>
         )}
       </BaseModal>
@@ -1016,63 +1070,36 @@ const StaffManagementView = ({
         </div>
       </BaseModal>
 
-      {/* ── EDIT STAFF MODAL ────────────────────────────── */}
+      {/* ── UNIFIED STAFF MEMBER MODAL (COMMON BaseModal) ─ */}
       <BaseModal
         isOpen={Boolean(editStaff)}
         onClose={() => setEditStaff(null)}
-        title={editStaff ? `Edit Staff — ${editStaff.displayName}` : 'Edit Staff'}
-        subtitle={editStaff ? `Employee ID: #${editStaff.employeeId || 'N/A'} | Username: @${editStaff.username}` : undefined}
+        title={editStaff ? (editStaff.displayName || editStaff.username) : 'Staff Member'}
+        subtitle={editStaff ? `@${editStaff.username}${editStaff.employeeId ? ` · #${editStaff.employeeId}` : ''}` : undefined}
         footer={
           <div className="ad-pay-modal-actions" style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', width: '100%' }}>
-            <button className="ad-pay-btn-cancel" onClick={() => setEditStaff(null)}>Cancel</button>
-            <button className="ad-pay-btn-confirm" onClick={handleEditStaff} disabled={editSaving}>
-              {editSaving ? 'Saving...' : 'Save Changes'}
+            <button className="ad-pay-btn-cancel" onClick={() => setEditStaff(null)}>
+              {editStaff && !canManageStaff(editStaff) ? 'Close' : 'Cancel'}
             </button>
+            {editStaff && canManageStaff(editStaff) && (
+              <button className="ad-pay-btn-confirm" onClick={handleEditStaff} disabled={editSaving}>
+                {editSaving ? 'Saving...' : 'Save Changes'}
+              </button>
+            )}
           </div>
         }
         maxWidth="max-w-md"
         id="edit-staff-modal"
       >
-        {editStaff && (
-          <div className="ad-pay-modal-body" style={{ padding: '4px 0' }}>
-            <div className="ad-pay-form-group">
-              <label>Display Name</label>
-              <input type="text" value={editForm.displayName}
-                onChange={e => setEditForm(f => ({ ...f, displayName: e.target.value }))} />
-            </div>
-            <div className="ad-pay-form-group">
-              <label>Email</label>
-              <input type="email" value={editForm.email}
-                onChange={e => setEditForm(f => ({ ...f, email: e.target.value }))} />
-            </div>
-            <div className="ad-pay-form-group">
-              <label>Designation</label>
-              <select value={editForm.designation}
-                onChange={e => setEditForm(f => ({ ...f, designation: e.target.value }))}>
-                {DESIGNATIONS.map(d => <option key={d} value={d}>{d}</option>)}
-              </select>
-            </div>
-            {editError && <div className="ad-pay-form-error">{editError}</div>}
-          </div>
-        )}
-      </BaseModal>
-
-      {/* ── STAFF MEMBER ACTIONS MODAL ───────────────── */}
-      <BaseModal
-        isOpen={Boolean(selectedStaffModal)}
-        onClose={() => setSelectedStaffModal(null)}
-        title={selectedStaffModal?.displayName || 'Staff Member'}
-        subtitle={selectedStaffModal ? `@${selectedStaffModal.username}${selectedStaffModal.designation ? ` · ${selectedStaffModal.designation}` : ''}` : undefined}
-        maxWidth="max-w-md"
-        id="staff-member-actions-modal"
-      >
-        {selectedStaffModal && (() => {
-          const isModalStaffActive = selectedStaffModal.status === 'active';
+        {editStaff && (() => {
+          const isModalStaffActive = editStaff.status === 'active';
+          const editable = canManageStaff(editStaff);
+          const selfAccount = isSelfStaff(editStaff);
           return (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', padding: '4px 0' }}>
+            <div className="ad-pay-modal-body" style={{ padding: '4px 0', display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div
                 style={{
-                  border: '1px solid #e2ece6',
+                  border: '1px solid #d4ddd8',
                   background: '#f8faf9',
                   borderRadius: '12px',
                   padding: '12px 14px',
@@ -1082,46 +1109,58 @@ const StaffManagementView = ({
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
-                  <DentzyStatusPill
-                    status={isModalStaffActive ? 'approved' : 'archived'}
-                    label={isModalStaffActive ? 'Active' : 'Archived'}
-                    type="account"
-                  />
-                  {selectedStaffModal.employeeId && (
-                    <DentzyCaseChip caseId={`#${selectedStaffModal.employeeId}`} />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                    <DentzyStatusPill
+                      status={isModalStaffActive ? 'approved' : 'archived'}
+                      label={isModalStaffActive ? 'Active' : 'Archived'}
+                      type="account"
+                    />
+                    {editStaff.designation && <DentzyStatusPill label={editStaff.designation} type="clinic" />}
+                  </div>
+                  {editStaff.employeeId && (
+                    <DentzyCaseChip caseId={`#${editStaff.employeeId}`} />
                   )}
                 </div>
-                {selectedStaffModal.email && (
-                  <div style={{ fontSize: '0.82rem', color: '#374151', wordBreak: 'break-word' }}>
-                    <strong style={{ color: '#1a3028' }}>Email:</strong> {selectedStaffModal.email}
-                  </div>
-                )}
                 <div style={{ fontSize: '0.8rem', color: '#4a7060', display: 'flex', alignItems: 'center', gap: '6px' }}>
                   {Ico.clock ? Ico.clock(13) : null}
-                  <span>Created: {formatOrderDateTime(selectedStaffModal.createdAt)}</span>
+                  <span>Created: {formatOrderDateTime(editStaff.createdAt)}</span>
                 </div>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                <button
-                  type="button"
-                  style={{ ...modalActionBtnStyle, background: '#1e5038', color: '#ffffff', border: '1px solid #1e5038' }}
-                  onClick={() => {
-                    const target = selectedStaffModal;
-                    setSelectedStaffModal(null);
-                    openEditModal(target);
-                  }}
-                >
-                  {Ico.pencil ? Ico.pencil(16) : null}
-                  <span>Edit Staff Details</span>
-                </button>
+              {editable ? (
+                <div>
+                  <div className="ad-pay-form-group">
+                    <label>Display Name</label>
+                    <input type="text" value={editForm.displayName}
+                      onChange={e => setEditForm(f => ({ ...f, displayName: e.target.value }))} />
+                  </div>
+                  <div className="ad-pay-form-group">
+                    <label>Email</label>
+                    <input type="email" value={editForm.email}
+                      onChange={e => setEditForm(f => ({ ...f, email: e.target.value }))} />
+                  </div>
+                  <div className="ad-pay-form-group" style={{ marginBottom: 0 }}>
+                    <label>Designation</label>
+                    <select value={editForm.designation}
+                      onChange={e => setEditForm(f => ({ ...f, designation: e.target.value }))}>
+                      {assignableDesignations.map(d => <option key={d} value={d}>{d}</option>)}
+                    </select>
+                  </div>
+                  {editError && <div className="ad-pay-form-error" style={{ marginTop: '10px' }}>{editError}</div>}
+                </div>
+              ) : (
+                <div style={{ padding: '10px 12px', borderRadius: '10px', background: '#f0f7f3', color: '#1e5038', fontSize: '0.84rem', fontWeight: 600 }}>
+                  Executive (CEO / CTO) staff records can only be modified by CEO or CTO accounts.
+                </div>
+              )}
 
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingTop: '4px', borderTop: '1px solid #e6f0eb' }}>
                 <button
                   type="button"
                   style={{ ...modalActionBtnStyle, background: '#ffffff', color: '#1a3028', border: '1px solid #d4ddd8' }}
                   onClick={() => {
-                    const target = selectedStaffModal;
-                    setSelectedStaffModal(null);
+                    const target = editStaff;
+                    setEditStaff(null);
                     setSelectedStaffForHistory(target);
                     setSubView('attendance');
                   }}
@@ -1130,83 +1169,45 @@ const StaffManagementView = ({
                   <span>View Attendance History</span>
                 </button>
 
-                <button
-                  type="button"
-                  style={
-                    isModalStaffActive
-                      ? { ...modalActionBtnStyle, background: '#fef3c7', color: '#b45309', border: '1px solid #fde68a' }
-                      : { ...modalActionBtnStyle, background: '#e8f5ee', color: '#1e5038', border: '1px solid #c2dcd0' }
-                  }
-                  onClick={() => {
-                    const target = selectedStaffModal;
-                    setSelectedStaffModal(null);
-                    handleToggleStatus(target);
-                  }}
-                >
-                  {Ico.power ? Ico.power(16) : null}
-                  <span>{isModalStaffActive ? 'Deactivate Staff' : 'Reactivate Staff'}</span>
-                </button>
+                {editable && !selfAccount && (
+                  <>
+                    <button
+                      type="button"
+                      style={
+                        isModalStaffActive
+                          ? { ...modalActionBtnStyle, background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a' }
+                          : { ...modalActionBtnStyle, background: '#e8f5ee', color: '#1e5038', border: '1px solid #c2dcd0' }
+                      }
+                      onClick={() => {
+                        const target = editStaff;
+                        setEditStaff(null);
+                        handleToggleStatus(target);
+                      }}
+                    >
+                      {Ico.power ? Ico.power(16) : null}
+                      <span>{isModalStaffActive ? 'Deactivate Staff' : 'Reactivate Staff'}</span>
+                    </button>
 
-                {isModalStaffActive && (
-                  <button
-                    type="button"
-                    style={{ ...modalActionBtnStyle, background: '#fef2f2', color: '#dc2626', border: '1px solid #fecaca' }}
-                    onClick={() => {
-                      const target = selectedStaffModal;
-                      setSelectedStaffModal(null);
-                      handleDeleteStaff(target);
-                    }}
-                  >
-                    {Ico.trash ? Ico.trash(16) : null}
-                    <span>Delete Staff</span>
-                  </button>
+                    {isModalStaffActive && (
+                      <button
+                        type="button"
+                        style={{ ...modalActionBtnStyle, background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca' }}
+                        onClick={() => {
+                          const target = editStaff;
+                          setEditStaff(null);
+                          handleDeleteStaff(target);
+                        }}
+                      >
+                        {Ico.trash ? Ico.trash(16) : null}
+                        <span>Delete Staff</span>
+                      </button>
+                    )}
+                  </>
                 )}
               </div>
             </div>
           );
         })()}
-      </BaseModal>
-
-      {/* ── STAFF ATTENDANCE ACTIONS MODAL ─────────────── */}
-      <BaseModal
-        isOpen={Boolean(attendanceActionStaff)}
-        onClose={() => setAttendanceActionStaff(null)}
-        title="Staff Attendance"
-        subtitle={attendanceActionStaff ? `${attendanceActionStaff.displayName} (@${attendanceActionStaff.username})` : undefined}
-        maxWidth="max-w-md"
-        id="staff-attendance-actions-modal"
-      >
-        {attendanceActionStaff && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '4px 0' }}>
-            <button
-              type="button"
-              style={{ ...modalActionBtnStyle, background: '#1e5038', color: '#ffffff', border: '1px solid #1e5038' }}
-              onClick={() => {
-                const target = attendanceActionStaff;
-                setAttendanceActionStaff(null);
-                setAttendanceStaff(target);
-                setAttendanceDate(new Date().toISOString().slice(0, 10));
-                setAttendanceStatus('Present');
-              }}
-            >
-              {Ico.calendar ? Ico.calendar(16) : null}
-              <span>{"Mark Today's Attendance"}</span>
-            </button>
-
-            <button
-              type="button"
-              style={{ ...modalActionBtnStyle, background: '#ffffff', color: '#1a3028', border: '1px solid #d4ddd8' }}
-              onClick={() => {
-                const target = attendanceActionStaff;
-                setAttendanceActionStaff(null);
-                setSelectedStaffForHistory(target);
-              }}
-            >
-              {Ico.history ? Ico.history(16) : null}
-              <span>View Attendance History</span>
-            </button>
-          </div>
-        )}
       </BaseModal>
     </div>
   );

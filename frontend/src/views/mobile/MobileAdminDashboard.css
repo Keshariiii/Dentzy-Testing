@@ -11,16 +11,11 @@
   background: var(--dz-color-bg-page);
 }
 
-/* Consistent gap between the sticky header and all view content */
-.ma-shell > .m-header {
-  margin-bottom: 16px;
-}
-
 .ma-main {
   flex: 1;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: 0 16px calc(96px + env(safe-area-inset-bottom, 0px));
+  padding: 16px 16px calc(96px + env(safe-area-inset-bottom, 0px));
 }
 
 .ma-main--batch-active {

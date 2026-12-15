@@ -651,7 +651,7 @@ const PaymentsTab = ({
               <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#1a3028', margin: 0 }}>
                 Consolidated Batch Receipts
               </h3>
-              <div style={{ fontSize: '0.78rem', color: '#708c80', marginTop: '2px' }}>
+              <div style={{ fontSize: '0.78rem', color: '#4a7060', marginTop: '2px' }}>
                 {batches.length} {batches.length === 1 ? 'batch' : 'batches'} in {batchLabel} • Total ₹{batchTotal.toLocaleString('en-IN')}
               </div>
             </div>
@@ -669,7 +669,7 @@ const PaymentsTab = ({
               borderRadius: '8px',
               padding: '14px 16px',
               fontSize: '0.8rem',
-              color: '#708c80',
+              color: '#4a7060',
             }}>
               No consolidated batch receipts found in {batchLabel}.
             </div>
@@ -688,7 +688,7 @@ const PaymentsTab = ({
                   gap: '8px',
                 }}>
                   <div>
-                    <span style={{ fontWeight: 700, fontSize: '0.85rem', color: '#1e5038', fontFamily: 'monospace' }}>
+                    <span style={{ fontWeight: 700, fontSize: '0.85rem', color: '#1e5038', letterSpacing: '0.04em' }}>
                       {b.batchId}
                     </span>
                     <span style={{ fontSize: '0.8rem', color: '#555', marginLeft: '12px' }}>
@@ -763,10 +763,10 @@ const PaymentsTab = ({
                 p.paymentStatus === 'Paid' && p.paymentMode ? (
                   <span style={{ fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                     <DentzyStatusPill type="mode" status={p.paymentMode} />
-                    {p.referenceNumber && <span style={{ color: '#708c80' }}>Ref: {p.referenceNumber}</span>}
+                    {p.referenceNumber && <span style={{ color: '#4a7060' }}>Ref: {p.referenceNumber}</span>}
                   </span>
                 ) : (
-                  <span style={{ color: '#94a3b8', fontSize: '0.78rem' }}>—</span>
+                  <span style={{ color: '#4a7060', fontSize: '0.78rem' }}>—</span>
                 ),
             },
           ]}

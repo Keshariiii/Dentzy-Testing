@@ -304,7 +304,7 @@ export default function StaffSettingsView({ resetTick = 0 }) {
                 <span style={{ color: '#1e5038', display: 'inline-flex' }}>{Ico.lock(12)}</span>
                 <span>Employee ID</span>
               </div>
-              <div style={{ fontSize: '0.92rem', fontWeight: 700, color: '#1a3028', marginTop: '4px', fontFamily: 'monospace' }}>
+              <div style={{ fontSize: '0.92rem', fontWeight: 700, color: '#1a3028', marginTop: '4px', letterSpacing: '0.04em' }}>
                 #{staff?.employeeId || '—'}
               </div>
             </div>

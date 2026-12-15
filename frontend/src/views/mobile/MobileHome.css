@@ -805,7 +805,7 @@
   width: 100%;
   min-height: 44px;
   padding: var(--dz-space-3, 12px) var(--dz-space-4, 16px);
-  border: 1.5px solid var(--dz-color-border, #e2e8f0);
+  border: 1.5px solid var(--dz-color-border-mint, #d4ddd8);
   border-radius: var(--dz-radius-md, 10px);
   font-size: 1rem;
   font-family: inherit;

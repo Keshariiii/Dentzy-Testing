@@ -189,7 +189,11 @@ export function DentzyPipelineChart({
         const inner = (
           <>
             <div className={`dz-stage-dot ${numbered ? 'dz-stage-dot--numbered' : ''}`.trim()} style={dotStyle}>
-              {numbered ? (i < idx || completed ? '✓' : i + 1) : null}
+              {numbered ? (i < idx || completed ? (
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              ) : i + 1) : null}
             </div>
             <span className="dz-stage-label">{s.label}</span>
           </>

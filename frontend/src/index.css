@@ -309,7 +309,7 @@ input[type="month"] {
     left: 10px;
     top: 50%;
     transform: translateY(-50%);
-    color: #64748b;
+    color: var(--dz-color-sage-muted, #4a7060);
     font-size: inherit;
     font-weight: 500;
     pointer-events: none;

@@ -272,4 +272,26 @@ describe('Admin & Staff Mobile Safe Areas, Back Stack, Dynamic Pills & Error Sta
     assert.match(searchCss, /@media\s*\(max-width:\s*767px\)[\s\S]*?\.dz-search-bar\s*\{[^}]*height:\s*38px/);
     assert.match(searchCss, /@media\s*\(max-width:\s*767px\)[\s\S]*?\.dz-search-bar\s+\.dz-search-input\s*\{[^}]*min-height:\s*0/);
   });
+
+  it('keeps sticky header flush with ma-main scroll container (no header gap)', () => {
+    const adminCss = readSrc('views/mobile/MobileAdminDashboard.css');
+    assert.doesNotMatch(adminCss, /\.ma-shell\s*>\s*\.m-header\s*\{[^}]*margin-bottom/);
+    assert.match(adminCss, /\.ma-main\s*\{[^}]*padding:\s*16px\s+16px/);
+
+    const adm = readSrc('views/mobile/MobileAdminDashboard.jsx');
+    assert.doesNotMatch(adm, /<main className="ma-main" style=\{\{ paddingTop:/);
+  });
+
+  it('unifies Staff management inside common BaseModal with executive hierarchy and self-delete guards', () => {
+    const staffSrc = readSrc('admin/StaffManagementView.jsx');
+    assert.doesNotMatch(staffSrc, /staff-member-actions-modal/);
+    assert.doesNotMatch(staffSrc, /staff-attendance-actions-modal/);
+    assert.match(staffSrc, /AdminAuthContext/);
+    assert.match(staffSrc, /isExecutiveRole/);
+    assert.match(staffSrc, /canManageStaff/);
+    assert.match(staffSrc, /isSelfStaff/);
+    assert.match(staffSrc, /assignableDesignations/);
+    assert.match(staffSrc, /color:\s*'#b91c1c'/);
+    assert.match(staffSrc, /onClick=\{isMobileView \? \(\) => openEditModal\(s\) : undefined\}/);
+  });
 });
