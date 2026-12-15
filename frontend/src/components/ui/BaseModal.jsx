@@ -73,7 +73,12 @@ export default function BaseModal({
   }, [isOpen, dragY]);
 
   const handleModalKeyDown = useCallback((e) => {
+    if (containerRef.current && e.target && !containerRef.current.contains(e.target)) {
+      return;
+    }
+
     if (e.key === 'Tab') {
+      e.stopPropagation();
       const container = containerRef.current;
       if (!container) return;
 

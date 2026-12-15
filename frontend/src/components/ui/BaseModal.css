@@ -54,7 +54,7 @@
   position: relative;
   width: 100%;
   background: #ffffff;
-  border: 1px solid rgba(226, 232, 240, 0.85);
+  border: 1px solid var(--dz-color-border-mint, #e2ece6);
   border-radius: 1.25rem;
   box-shadow:
     0 25px 50px -12px rgba(15, 23, 20, 0.25),
@@ -82,12 +82,15 @@
   flex-direction: column;
   overflow: hidden;
   touch-action: pan-y;
-  /* Safe area for notched devices (iPhone, Pixel) */
-  padding-bottom: env(safe-area-inset-bottom, 0px);
   /* Subtle top shadow for depth against backdrop */
   box-shadow:
     0 -4px 24px -4px rgba(15, 23, 20, 0.12),
     0 0 0 1px rgba(0, 0, 0, 0.03);
+}
+
+/* Apply bottom safe-area once on the sheet only when no .dz-modal-footer handles it */
+.dz-modal-mobile-sheet:not(:has(.dz-modal-footer)) {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 /* Swipe handle for mobile */
@@ -109,13 +112,13 @@
   width: 38px;
   height: 4px;
   border-radius: 9999px;
-  background: #cbd5e1;
+  background: #c2dcd0;
   transition: background 0.15s, width 0.2s ease;
 }
 
 .dz-modal-swipe-handle:hover .dz-modal-swipe-pill,
 .dz-modal-swipe-handle:active .dz-modal-swipe-pill {
-  background: #94a3b8;
+  background: #4a7060;
   width: 44px;
 }
 
@@ -159,7 +162,7 @@
 
 .dz-modal-subtitle {
   font-size: 0.85rem;
-  color: var(--dz-color-text-muted, #64748b);
+  color: #4a7060;
   margin: 0;
 }
 
@@ -174,7 +177,7 @@
   min-height: 44px;
   border-radius: 0.5rem;
   background: var(--dz-color-surface-subtle);
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--dz-color-border-mint, #e2ece6);
   cursor: pointer;
   transition: all 0.15s ease;
   flex-shrink: 0;
@@ -182,7 +185,7 @@
 
 .dz-modal-close-btn:hover {
   background: var(--dz-color-border-mint);
-  border-color: #cbd5e1;
+  border-color: #c2dcd0;
   transform: scale(1.05);
 }
 
@@ -242,7 +245,7 @@
 }
 
 .dz-modal-mobile-sheet .dz-modal-footer {
-  padding-bottom: 1rem;
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
 }
 
 @media (max-width: 767px) {
@@ -250,7 +253,6 @@
   .dz-modal-mobile-sheet {
     max-height: calc(90vh - env(safe-area-inset-top, 0px));
     max-height: calc(90dvh - env(safe-area-inset-top, 0px));
-    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
   .dz-modal-close-btn,

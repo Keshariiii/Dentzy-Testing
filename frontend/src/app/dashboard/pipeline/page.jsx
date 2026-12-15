@@ -126,38 +126,40 @@ export default function PipelinePage() {
 
   return (
     <div className="plp-viewport">
-      {/* ── Dentzy Top Header: MobileHeader (< 768px) or PortalNavbar (>= 768px) ─────── */}
-      {isMobile ? (
-        <MobileHeader
-          title="Production Pipelines"
-          showBack={true}
-          onAvatarClick={() => router.push('/dashboard?tab=profile')}
-        />
-      ) : (
-        <PortalNavbar
-          portalTitle="Production Pipelines"
-          logoHref="/dashboard"
-          centerContent={
-            <nav className="plp-breadcrumbs" aria-label="Breadcrumb">
-              <Link href="/dashboard" className="plp-breadcrumb-link">Dashboard</Link>
-              <span className="plp-breadcrumb-sep">/</span>
-              <span className="plp-breadcrumb-current">Production Pipelines</span>
-            </nav>
-          }
-          user={{
-            name: formatDoctorName(userName),
-            role: 'Dentist Portal',
-            avatar: initials,
-            onProfileClick: () => router.push('/dashboard?tab=profile'),
-          }}
-        />
+      {/* ── Dentzy Top Header: wait for isMobile resolution to prevent desktop navbar flash on mobile ─────── */}
+      {isMobile !== undefined && (
+        isMobile ? (
+          <MobileHeader
+            title="Production Pipelines"
+            showBack={true}
+            onAvatarClick={() => router.push('/dashboard?tab=profile')}
+          />
+        ) : (
+          <PortalNavbar
+            portalTitle="Production Pipelines"
+            logoHref="/dashboard"
+            centerContent={
+              <nav className="plp-breadcrumbs" aria-label="Breadcrumb">
+                <Link href="/dashboard" className="plp-breadcrumb-link">Dashboard</Link>
+                <span className="plp-breadcrumb-sep">/</span>
+                <span className="plp-breadcrumb-current">Production Pipelines</span>
+              </nav>
+            }
+            user={{
+              name: formatDoctorName(userName),
+              role: 'Dentist Portal',
+              avatar: initials,
+              onProfileClick: () => router.push('/dashboard?tab=profile'),
+            }}
+          />
+        )
       )}
 
       {/* ── Content container ───────────────────────────────────── */}
-      <div className="plp-container">
+      <main className="plp-container">
         {/* Page header with title & active count */}
         <div className="plp-page-header">
-          {!isMobile && (
+          {isMobile === false && (
             <Link href="/dashboard" className="plp-back-btn">
               {Ico.arrowLeft(16, 2.5)}
               Back to Dashboard
@@ -276,7 +278,7 @@ export default function PipelinePage() {
             })}
           </div>
         )}
-      </div>
+      </main>
 
       {/* Order detail modal */}
       {selectedOrder && (

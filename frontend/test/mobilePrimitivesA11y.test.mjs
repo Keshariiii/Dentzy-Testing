@@ -23,19 +23,26 @@ describe('Primitives, Forms, Modals & Domain Components Mobile Hardening', () =>
     assert.match(gsi, /ResizeObserver|clientWidth|offsetWidth/);
   });
 
-  it('handles multi-char SMS autofill in TwentyFirstOtpBox without maxLength=1 truncation', () => {
+  it('handles multi-char SMS autofill in TwentyFirstOtpBox without maxLength=1 truncation or Unidentified Backspace focus-jump on non-empty box', () => {
     const otp = readSrc('components/ui/twentyfirst-otp-box.jsx');
     assert.doesNotMatch(otp, /maxLength=\{1\}/);
+    assert.doesNotMatch(otp, /lastKeyRef\.current\s*===\s*['"]Unidentified['"][\s\S]*?focusInput\(index\s*-\s*1\)/);
   });
 
-  it('restores focus / traps Tab in BaseModal, hardens mobile sheet safe-area, and removes global Enter delete hazard from ConfirmDialog', () => {
+  it('restores focus / traps Tab in BaseModal without hijacking descendant portals, avoids double safe-area/slate hexes, and removes global Enter delete hazard from ConfirmDialog', () => {
     const modal = readSrc('components/ui/BaseModal.jsx');
     assert.match(modal, /previousFocus|lastFocused/);
-    assert.match(modal, /key === 'Tab'/);
+    assert.match(modal, /containerRef\.current\.contains\(e\.target\)/);
+    assert.match(modal, /key === 'Tab'[\s\S]*?e\.stopPropagation\(\)/);
+    assert.match(modal, /focusables\.length === 0[\s\S]*?container\.focus/);
     const modalCss = readSrc('components/ui/BaseModal.css');
     assert.match(modalCss, /@media\s*\(max-width:\s*767px\)/);
     assert.match(modalCss, /env\(safe-area-inset-top/);
     assert.match(modalCss, /@media\s*\(max-width:\s*767px\)[\s\S]*?\.dz-modal-close-btn[\s\S]*?44px/);
+    assert.doesNotMatch(modalCss, /#94a3b8|#cbd5e1|#64748b/i);
+    assert.doesNotMatch(modalCss, /\.dz-modal-container,\s*\.dz-modal-mobile-sheet\s*\{[^}]*padding-bottom:\s*env\(safe-area-inset-bottom/);
+    assert.match(modalCss, /\.dz-modal-mobile-sheet:not\(:has\(\.dz-modal-footer\)\)[\s\S]*?padding-bottom:\s*env\(safe-area-inset-bottom/);
+    assert.match(modalCss, /\.dz-modal-mobile-sheet\s+\.dz-modal-footer[\s\S]*?padding-bottom:\s*calc\([^)]*env\(safe-area-inset-bottom/);
     const cd = readSrc('components/ConfirmDialog.jsx');
     assert.doesNotMatch(cd, /window\.addEventListener\('keydown'/);
   });
@@ -47,11 +54,25 @@ describe('Primitives, Forms, Modals & Domain Components Mobile Hardening', () =>
     assert.match(cardCss, /@media\s*\(max-width:\s*767px\)[\s\S]*?\.dz-row-card__sub[\s\S]*?white-space:\s*normal/);
   });
 
-  it('adds mobile card support and responsive table hint to DentzyDataTable', () => {
+  it('adds mobile card support, shared desktop/mobile footer, and accessible contrast to DentzyDataTable', () => {
     const tableJsx = readSrc('components/common/DentzyChartTable.jsx');
     assert.match(tableJsx, /renderMobileCard/);
+    assert.doesNotMatch(tableJsx, /!hasMobileCards\s*&&\s*footer/);
+    assert.equal(tableJsx.match(/\{footer\}/g)?.length, 1);
     const tableCss = readSrc('components/common/DentzyChartTable.css');
     assert.match(tableCss, /@media\s*\(max-width:\s*767px\)/);
+    assert.doesNotMatch(tableCss, /\.dz-stage-dot--numbered\s*\{[^}]*color:\s*#6b8a7a/i);
+  });
+
+  it('preserves :focus-visible rings, AA contrast, and 16px/44px mobile rules in DentzySearchBar and TwentyFirstIconButton', () => {
+    const searchCss = readSrc('components/common/DentzySearchBar.css');
+    assert.doesNotMatch(searchCss, /\.dz-search-bar:focus-within\s*\{[^}]*outline:\s*none\s*!important/i);
+    assert.doesNotMatch(searchCss, /\.dz-search-clear\s*\{[^}]*outline:\s*none\s*!important/i);
+    assert.doesNotMatch(searchCss, /#8fa398|#9cb0a5/i);
+    assert.match(searchCss, /@media\s*\(max-width:\s*767px\)[\s\S]*?\.dz-search-input[\s\S]*?font-size:\s*1rem/);
+    assert.match(searchCss, /@media\s*\(max-width:\s*767px\)[\s\S]*?\.dz-search-clear[\s\S]*?min-width:\s*44px[\s\S]*?min-height:\s*44px/);
+    const iconBtn = readSrc('components/ui/twentyfirst-icon-button.jsx');
+    assert.doesNotMatch(iconBtn, /outline:\s*['"]none['"]/);
   });
 
   it('enlarges ToothChart buttons to >=44px at 767px breakpoint and offsets BatchFloatingBar above bottom nav', () => {
@@ -75,12 +96,14 @@ describe('Primitives, Forms, Modals & Domain Components Mobile Hardening', () =>
     }
   });
 
-  it('aligns TwentyFirstNavCard and TwentyFirstSegmentedTabs to Dentzy forest/charcoal contrast tokens and 44px floor', () => {
+  it('aligns TwentyFirstNavCard and TwentyFirstSegmentedTabs to Dentzy forest/charcoal contrast tokens, dz-no-scrollbar, and 44px floor', () => {
     const navCard = readSrc('components/ui/twentyfirst-nav-card.jsx');
     assert.doesNotMatch(navCard, /text-\[#708c80\]|text-\[#aab\]|text-\[0\.76rem\]/);
     assert.match(navCard, /#1e2824|#1a3028/);
     assert.match(navCard, /#4a7060/);
     const segTabs = readSrc('components/ui/twentyfirst-segmented-tabs.jsx');
     assert.match(segTabs, /min-h-\[44px\]|44px/);
+    assert.doesNotMatch(segTabs, /\bscrollbar-none\b/);
+    assert.match(segTabs, /\bdz-no-scrollbar\b/);
   });
 });

@@ -25,7 +25,6 @@ export function TwentyFirstOtpBox({
   autoFocus = true,
 }) {
   const inputRefs = useRef([]);
-  const lastKeyRef = useRef(null);
   const [focusedIndex, setFocusedIndex] = useState(-1);
   const safeValue = String(value ?? '').replace(/\D/g, '').slice(0, length);
   const digits = safeValue.split('').concat(Array(length).fill('')).slice(0, length);
@@ -62,20 +61,15 @@ export function TwentyFirstOtpBox({
       if (newDigits[index]) {
         newDigits[index] = '';
         updateValue(newDigits);
-        if (lastKeyRef.current === 'Unidentified' && index > 0) {
-          focusInput(index - 1);
-        }
       } else if (index > 0) {
         newDigits[index - 1] = '';
         updateValue(newDigits);
         focusInput(index - 1);
       }
-      lastKeyRef.current = null;
       return;
     }
 
     if (!clean) {
-      lastKeyRef.current = null;
       return;
     }
 
@@ -98,14 +92,12 @@ export function TwentyFirstOtpBox({
         updateValue(newDigits);
         focusInput(Math.min(startIdx + clean.length, length - 1));
       }
-      lastKeyRef.current = null;
       return;
     }
 
     const newDigits = [...digits];
     newDigits[index] = clean;
     updateValue(newDigits);
-    lastKeyRef.current = null;
 
     if (index > safeValue.length) {
       focusInput(Math.min(newDigits.join('').length, length - 1));
@@ -116,7 +108,6 @@ export function TwentyFirstOtpBox({
 
   const handleKeyDown = useCallback((e, index) => {
     if (disabled) return;
-    lastKeyRef.current = e.key;
     if (e.key === 'Backspace') {
       e.preventDefault();
       const newDigits = [...digits];

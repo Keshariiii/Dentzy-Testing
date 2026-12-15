@@ -29,7 +29,7 @@ export function TwentyFirstSegmentedTabs({
       className={cn(
         'inline-flex max-w-full items-center gap-1 rounded-full bg-[#f0f5f2] p-1',
         'border border-[#e2ece6]',
-        'overflow-x-auto scrollbar-none',
+        'overflow-x-auto dz-no-scrollbar',
         className,
       )}
       role="tablist"

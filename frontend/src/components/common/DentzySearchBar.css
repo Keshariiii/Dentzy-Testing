@@ -1,4 +1,4 @@
-/* ── Dentzy Universal Clean Search Bar (Ponytail: zero bloat, zero outline) ── */
+/* ── Dentzy Universal Clean Search Bar ── */
 .dz-search-bar {
   display: flex;
   align-items: center;
@@ -15,14 +15,12 @@
 .dz-search-bar:focus-within {
   background: #ffffff;
   border-color: var(--dz-color-sage);
-  outline: none !important;
-  box-shadow: none !important;
 }
 
 .dz-search-icon {
   display: flex;
   align-items: center;
-  color: #8fa398;
+  color: #4a7060;
   flex-shrink: 0;
 }
 
@@ -30,10 +28,10 @@
   flex: 1;
   min-width: 0;
   width: 100%;
-  border: none !important;
-  outline: none !important;
-  box-shadow: none !important;
-  background: transparent !important;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
   font-size: 0.84rem;
   color: var(--dz-color-text-forest);
   padding: 2px 0;
@@ -43,26 +41,25 @@
 .dz-search-input:focus,
 .dz-search-input:focus-visible,
 .dz-search-input:active {
-  border: none !important;
-  outline: none !important;
-  box-shadow: none !important;
+  border: none;
+  outline: none;
+  box-shadow: none;
   -webkit-appearance: none;
 }
 
 .dz-search-input::placeholder {
-  color: #9cb0a5;
+  color: #6b7280;
+  opacity: 1;
   font-size: 0.82rem;
 }
 
 .dz-search-clear {
   background: transparent;
-  border: none !important;
-  outline: none !important;
-  box-shadow: none !important;
+  border: none;
   padding: 2px;
   margin: 0;
   cursor: pointer;
-  color: #8fa398;
+  color: #4a7060;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -71,6 +68,26 @@
   transition: color 0.15s ease;
 }
 
+.dz-search-clear:focus:not(:focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+
 .dz-search-clear:hover {
   color: var(--dz-color-primary-accent);
+}
+
+@media (max-width: 767px) {
+  .dz-search-input {
+    font-size: 1rem;
+  }
+
+  .dz-search-input::placeholder {
+    font-size: 1rem;
+  }
+
+  .dz-search-clear {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }

@@ -117,7 +117,6 @@ export function DentzyDataTable({
               })}
             </tbody>
           </table>
-          {!hasMobileCards && footer}
         </div>
       </div>
       {hasMobileCards && (
@@ -150,9 +149,9 @@ export function DentzyDataTable({
               </div>
             );
           })}
-          {footer}
         </div>
       )}
+      {footer}
     </div>
   );
 }

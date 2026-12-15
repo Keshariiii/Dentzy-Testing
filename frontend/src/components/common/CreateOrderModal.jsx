@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import BaseModal from '../ui/BaseModal';
 import ToothChart from './ToothChart';
 import {
@@ -78,6 +78,9 @@ export default function CreateOrderModal({
 
   const isMobile = useIsMobile();
   const [mobileStep, setMobileStep] = useState(1);
+  const [stepError, setStepError] = useState('');
+  const dentistSelectRef = useRef(null);
+  const patientNameRef = useRef(null);
 
   // Auto price detector state with manual override latch
   const [manualAmount, setManualAmount] = useState('');
@@ -87,6 +90,7 @@ export default function CreateOrderModal({
   useEffect(() => {
     if (isOpen) {
       setMobileStep(1);
+      setStepError('');
     }
   }, [isOpen]);
 
@@ -184,16 +188,35 @@ export default function CreateOrderModal({
   const dentistIdToUse = dentist?._id || dentist?.id || selectedDentistId;
   const canProceedStep1 = Boolean(patientName.trim() && dentistIdToUse);
 
+  const validateStep1 = () => {
+    if (!dentistIdToUse) {
+      setStepError('Please select a dentist before continuing.');
+      dentistSelectRef.current?.focus();
+      return false;
+    }
+    if (!patientName.trim()) {
+      setStepError('Please enter a patient name before continuing.');
+      patientNameRef.current?.focus();
+      return false;
+    }
+    setStepError('');
+    return true;
+  };
+
+  const handleNextStep = () => {
+    if (validateStep1()) {
+      setMobileStep(2);
+    }
+  };
+
   // Handle Submit
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (isMobile && mobileStep === 1) {
-      if (canProceedStep1) setMobileStep(2);
+      handleNextStep();
       return;
     }
-    if (!patientName.trim()) return;
-
-    if (!dentistIdToUse) return;
+    if (!validateStep1()) return;
 
     const finalAmount = Number(displayAmount) > 0 ? Number(displayAmount) : (autoAmount > 0 ? autoAmount : 750);
 
@@ -273,29 +296,29 @@ export default function CreateOrderModal({
 
         {/* Mobile 2-Step Indicator (< 768px) */}
         {isMobile && (
-          <div className="com-step-bar" role="tablist" aria-label="Order creation steps">
+          <nav className="com-step-bar" aria-label="Order creation steps">
             <button
               type="button"
-              role="tab"
-              aria-selected={mobileStep === 1}
+              aria-current={mobileStep === 1 ? 'step' : undefined}
               className={`com-step-pill ${mobileStep === 1 ? 'com-step-pill--active' : 'com-step-pill--done'}`}
-              onClick={() => setMobileStep(1)}
+              onClick={() => {
+                setStepError('');
+                setMobileStep(1);
+              }}
             >
               <span className="com-step-num">1</span>
               <span>Patient &amp; Restoration</span>
             </button>
             <button
               type="button"
-              role="tab"
-              aria-selected={mobileStep === 2}
+              aria-current={mobileStep === 2 ? 'step' : undefined}
               className={`com-step-pill ${mobileStep === 2 ? 'com-step-pill--active' : ''}`}
-              disabled={!canProceedStep1}
-              onClick={() => canProceedStep1 && setMobileStep(2)}
+              onClick={handleNextStep}
             >
               <span className="com-step-num">2</span>
               <span>Teeth, Price &amp; Notes</span>
             </button>
-          </div>
+          </nav>
         )}
 
         {/* Form Body */}
@@ -308,10 +331,16 @@ export default function CreateOrderModal({
                   <div className="com-field">
                     <label htmlFor="com-dentist-select" className="com-label">Select Dentist *</label>
                     <select
+                      ref={dentistSelectRef}
                       id="com-dentist-select"
                       className="com-select"
                       value={selectedDentistId}
-                      onChange={e => setSelectedDentistId(e.target.value)}
+                      aria-invalid={Boolean(stepError && !dentistIdToUse) || undefined}
+                      aria-describedby={stepError && !dentistIdToUse ? 'com-step-error' : undefined}
+                      onChange={e => {
+                        setSelectedDentistId(e.target.value);
+                        if (stepError) setStepError('');
+                      }}
                       required
                     >
                       <option value="">-- Choose Dentist --</option>
@@ -330,12 +359,18 @@ export default function CreateOrderModal({
                   <div className="com-input-with-icon">
                     <User size={15} className="com-icon-prefix" />
                     <input
+                      ref={patientNameRef}
                       id="com-patient-name"
                       type="text"
                       className="com-input"
                       placeholder="Enter patient full name..."
                       value={patientName}
-                      onChange={e => setPatientName(e.target.value)}
+                      aria-invalid={Boolean(stepError && dentistIdToUse && !patientName.trim()) || undefined}
+                      aria-describedby={stepError && dentistIdToUse && !patientName.trim() ? 'com-step-error' : undefined}
+                      onChange={e => {
+                        setPatientName(e.target.value);
+                        if (stepError) setStepError('');
+                      }}
                       required
                     />
                   </div>
@@ -343,15 +378,16 @@ export default function CreateOrderModal({
 
                 {/* 2. Category Selector */}
                 <div className="com-field">
-                  <label id="com-category-label" htmlFor={`com-category-${CATEGORIES[0]}`} className="com-label">
+                  <span id="com-category-label" className="com-label">
                     Material / Service Category
-                  </label>
+                  </span>
                   <div className="com-cat-tabs" role="group" aria-labelledby="com-category-label">
                     {CATEGORIES.map(cat => (
                       <button
                         type="button"
                         key={cat}
                         id={`com-category-${cat}`}
+                        aria-pressed={activeCategory === cat}
                         className={`com-cat-tab ${activeCategory === cat ? 'com-cat-tab--active' : ''}`}
                         onClick={() => handleCategoryChange(cat)}
                       >
@@ -416,11 +452,12 @@ export default function CreateOrderModal({
                 {/* 4. Tooth Selection & Chart (or Arch Selector for Sets) */}
                 {currentProduct.metric === 'set' || currentProduct.metric === 'arch' ? (
                   <div className="com-field">
-                    <label id="com-arch-label" htmlFor="com-arch-upper" className="com-label">Target Arch Selection</label>
+                    <span id="com-arch-label" className="com-label">Target Arch Selection</span>
                     <div className="com-arch-toggles" role="group" aria-labelledby="com-arch-label">
                       <button
                         id="com-arch-upper"
                         type="button"
+                        aria-pressed={selectedArches.includes('Upper')}
                         className={`com-arch-btn ${selectedArches.includes('Upper') ? 'com-arch-btn--active' : ''}`}
                         onClick={() => toggleArch('Upper')}
                       >
@@ -429,6 +466,7 @@ export default function CreateOrderModal({
                       <button
                         id="com-arch-lower"
                         type="button"
+                        aria-pressed={selectedArches.includes('Lower')}
                         className={`com-arch-btn ${selectedArches.includes('Lower') ? 'com-arch-btn--active' : ''}`}
                         onClick={() => toggleArch('Lower')}
                       >
@@ -438,9 +476,9 @@ export default function CreateOrderModal({
                   </div>
                 ) : (
                   <div className="com-field">
-                    <label id="com-tooth-chart-label" htmlFor="com-tooth-chart" className="com-label">
+                    <span id="com-tooth-chart-label" className="com-label">
                       Interactive Quadrant Tooth Chart (1–8)
-                    </label>
+                    </span>
                     <div id="com-tooth-chart" role="group" aria-labelledby="com-tooth-chart-label">
                       <ToothChart
                         selectedTeeth={selectedTeeth}
@@ -601,6 +639,12 @@ export default function CreateOrderModal({
             )}
           </div>
 
+          {stepError && (
+            <p id="com-step-error" className="com-step-error" role="alert">
+              {stepError}
+            </p>
+          )}
+
           {/* Actions */}
           <div className="com-actions">
             {isMobile && mobileStep === 1 ? (
@@ -616,10 +660,10 @@ export default function CreateOrderModal({
                 <button
                   type="button"
                   className="com-submit-btn com-next-btn"
-                  disabled={!canProceedStep1}
-                  onClick={() => setMobileStep(2)}
+                  onClick={handleNextStep}
+                  disabled={isSubmitting}
                 >
-                  <span>Next: Select Teeth & Billing</span>
+                  <span>Next: Teeth &amp; Billing</span>
                   <ChevronRight size={16} />
                 </button>
               </>

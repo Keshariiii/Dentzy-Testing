@@ -110,7 +110,6 @@ export const TwentyFirstIconButton = ({
     position: 'relative',
     userSelect: 'none',
     flexShrink: 0,
-    outline: 'none',
     ...sizeStyles,
     ...variantStyles,
     ...style,
