@@ -24,14 +24,14 @@ import { useIsMobile } from '../hooks/useIsMobile';
  * @param {React.ReactNode} props.pcView       — Component rendered on screens >= 768px
  * @param {React.ReactNode} props.mobileView   — Component rendered on screens < 768px
  * @param {number}          [props.breakpoint]  — Custom breakpoint (default 768)
+ * @param {React.ReactNode} [props.fallback]    — Placeholder during SSR/initial hydration (default null)
  */
-export default function ResponsiveLayout({ pcView, mobileView, breakpoint = 768 }) {
+export default function ResponsiveLayout({ pcView, mobileView, breakpoint = 768, fallback = null }) {
   const isMobile = useIsMobile(breakpoint);
 
   // During SSR and initial hydration, isMobile is undefined.
-  // Return null to avoid rendering the wrong layout. The route's
-  // loading.jsx (or inline loading state) covers this brief moment.
-  if (isMobile === undefined) return null;
+  // Return fallback (null by default) to avoid rendering the wrong layout.
+  if (isMobile === undefined) return fallback;
 
   // Only the active branch is mounted; the other is completely absent from the tree
   return isMobile ? <>{mobileView}</> : <>{pcView}</>;

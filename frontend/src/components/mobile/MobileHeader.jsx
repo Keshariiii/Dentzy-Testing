@@ -32,7 +32,13 @@ const MobileHeader = ({ title = null, showBack = false, transparent = false, sho
     <header className={`m-header ${transparent ? 'm-header--transparent' : ''}`}>
       <div className="m-header__left">
         {showBack ? (
-          <button className="m-header__back" onClick={() => router.push(-1)} aria-label="Go back" title="Go back">
+          <button
+            type="button"
+            className="m-header__back"
+            onClick={() => (typeof window !== 'undefined' && window.history.length > 1 ? router.back() : router.push('/'))}
+            aria-label="Go back"
+            title="Go back"
+          >
             <ChevronLeft size={22} />
           </button>
         ) : onLogoClick ? (
@@ -41,7 +47,7 @@ const MobileHeader = ({ title = null, showBack = false, transparent = false, sho
             onClick={onLogoClick}
             aria-label="Settings"
             title="Settings"
-            style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+            style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', minWidth: 44, minHeight: 44 }}
           >
             <img src={dentzyLogo} alt="Dentzy" className="m-header__logo" />
           </button>
@@ -56,7 +62,7 @@ const MobileHeader = ({ title = null, showBack = false, transparent = false, sho
             }}
             aria-label="Dentzy Home"
             title="Dentzy Home"
-            style={{ display: 'flex', alignItems: 'center' }}
+            style={{ display: 'flex', alignItems: 'center', minWidth: 44, minHeight: 44 }}
           >
             <img src={dentzyLogo} alt="Dentzy" className="m-header__logo" />
           </Link>
@@ -73,11 +79,11 @@ const MobileHeader = ({ title = null, showBack = false, transparent = false, sho
         {rightElement ? (
           rightElement
         ) : user ? (
-          <button className="dz-avatar dz-avatar--sm" onClick={handleAvatarClick} aria-label="Profile" title="Profile" style={{ cursor: 'pointer' }}>
+          <button type="button" className="dz-avatar dz-avatar--sm" onClick={handleAvatarClick} aria-label="Profile" title="Profile" style={{ cursor: 'pointer', minWidth: 44, minHeight: 44 }}>
             {initials}
           </button>
         ) : showLogin ? (
-          <button className="m-header__login-btn" onClick={() => router.push('/login')} aria-label="Login" title="Login">
+          <button type="button" className="m-header__login-btn" onClick={() => router.push('/login')} aria-label="Login" title="Login">
             <LogIn size={20} />
           </button>
         ) : null}

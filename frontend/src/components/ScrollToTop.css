@@ -1,72 +1,52 @@
 /* Scroll to Top Button */
 .scroll-to-top {
   position: fixed;
-  bottom: calc(36px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(32px + env(safe-area-inset-bottom, 0px));
   right: calc(32px + env(safe-area-inset-right, 0px));
-  z-index: 999;
+  z-index: 50;
 
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   border-radius: 50%;
   border: none;
-  outline: none;
+  padding: 0;
   cursor: pointer;
 
-  background: var(--dz-color-primary);
-  color: #fff;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(20px) saturate(1.6);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  color: #1e5038;
 
   display: flex;
   align-items: center;
   justify-content: center;
 
-  box-shadow: 0 4px 20px rgba(112, 140, 128, 0.45);
+  box-shadow:
+    0 4px 14px rgba(30, 80, 56, 0.12),
+    0 0 0 1px rgba(112, 140, 128, 0.22);
   -webkit-tap-highlight-color: transparent;
   -webkit-user-select: none;
   user-select: none;
-
-  /* Hidden by default */
-  opacity: 0;
-  transform: translateY(20px) scale(0.8);
-  pointer-events: none;
-  transition: opacity 0.35s ease, transform 0.35s ease, background 0.25s ease;
-}
-
-.scroll-to-top:focus,
-.scroll-to-top:focus-visible {
-  outline: none;
-  box-shadow: 0 4px 20px rgba(112, 140, 128, 0.45);
-}
-
-.scroll-to-top.visible {
-  opacity: 1;
-  transform: translateY(0) scale(1);
-  pointer-events: all;
+  transition: box-shadow 0.2s ease, background 0.2s ease;
 }
 
 .scroll-to-top:hover {
-  background: #5a7268;
-  transform: translateY(-4px) scale(1.08);
-  box-shadow: 0 8px 28px rgba(112, 140, 128, 0.55);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow:
+    0 6px 18px rgba(30, 80, 56, 0.16),
+    0 0 0 1px rgba(112, 140, 128, 0.3);
 }
 
-.scroll-to-top:active {
-  transform: scale(0.92);
-  background: var(--dz-color-primary-dark);
+.scroll-to-top:focus-visible {
+  outline: 2px solid #1e5038;
+  outline-offset: 2px;
 }
 
-/* Subtle pulse ring on hover */
-.scroll-to-top::before {
-  content: '';
-  position: absolute;
-  inset: -4px;
-  border-radius: 50%;
-  border: 2px solid rgba(112, 140, 128, 0.4);
-  opacity: 0;
-  transform: scale(0.85);
-  transition: opacity 0.3s, transform 0.3s;
-}
-
-.scroll-to-top:hover::before {
-  opacity: 1;
-  transform: scale(1);
+@media (max-width: 767px) {
+  .scroll-to-top {
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    right: 16px;
+  }
 }

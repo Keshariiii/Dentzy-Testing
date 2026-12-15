@@ -28,22 +28,18 @@ export function TwentyFirstBottomNav({
   return (
     <nav
       className={cn(
-        'fixed bottom-3 left-3 right-3 z-50 flex items-center justify-around',
+        'fixed left-3 right-3 z-50 flex items-center justify-around',
         'border rounded-2xl p-1.5',
         'md:hidden',
         className,
       )}
       style={{
-        background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.72) 0%, rgba(240, 248, 244, 0.6) 100%)',
-        backdropFilter: 'blur(22px) saturate(1.7) url("#dz-glass")',
+        bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))',
+        background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.88) 0%, rgba(240, 248, 244, 0.82) 100%)',
+        backdropFilter: 'blur(22px) saturate(1.7)',
         WebkitBackdropFilter: 'blur(22px) saturate(1.7)',
         borderColor: 'rgba(112, 140, 128, 0.18)',
-        boxShadow: [
-          '0 4px 18px rgba(30, 80, 56, 0.08)',
-          'inset 1px 1px 1px -0.5px rgba(112, 140, 128, 0.3)',
-          'inset -1px -1px 1px -0.5px rgba(0, 0, 0, 0.05)',
-          'inset 0 0 10px 4px rgba(112, 140, 128, 0.03)',
-        ].join(', '),
+        boxShadow: '0 4px 18px rgba(30, 80, 56, 0.08)',
       }}
       aria-label={ariaLabel}
     >
@@ -55,13 +51,12 @@ export function TwentyFirstBottomNav({
           <button
             key={item.key}
             type="button"
-            role="tab"
-            aria-selected={isActive}
+            aria-current={isActive ? 'page' : undefined}
             onClick={() => onChange(item.key)}
             className={cn(
               'relative z-10 flex flex-1 flex-col items-center justify-center py-2 px-1 rounded-xl',
-              'transition-colors duration-200 select-none cursor-pointer min-h-[52px]',
-              isActive ? 'text-[#1e5038]' : 'text-neutral-500 hover:text-neutral-800',
+              'transition-colors duration-200 select-none cursor-pointer min-w-[44px] min-h-[52px]',
+              isActive ? 'text-[#1e5038]' : 'text-neutral-600 hover:text-neutral-800',
             )}
           >
             {isActive && (
@@ -79,15 +74,15 @@ export function TwentyFirstBottomNav({
             <span className="relative z-10 flex items-center justify-center mb-0.5">
               {item.icon(isActive)}
               {hasBadge && (
-                <span className="absolute -top-1.5 -right-3 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center shadow-sm pointer-events-none">
+                <span className="absolute -top-1.5 -right-3 min-w-[16px] h-4 px-1 rounded-full bg-amber-700 text-white text-[10px] font-bold flex items-center justify-center shadow-sm pointer-events-none">
                   {item.badge}
                 </span>
               )}
             </span>
             <span
               className={cn(
-                'relative z-10 text-[10px] tracking-tight leading-tight',
-                isActive ? 'font-bold text-[#1e5038]' : 'font-medium text-neutral-600',
+                'relative z-10 text-[11px] tracking-tight leading-tight',
+                isActive ? 'font-bold text-[#1e5038]' : 'font-semibold text-neutral-600',
               )}
             >
               {item.label}

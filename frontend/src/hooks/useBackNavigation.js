@@ -11,7 +11,8 @@ import { useEffect, useRef, useCallback, useState } from 'react';
 
 // Module-level singleton stack tracking active modals
 const modalStack = [];
-let pendingProgrammaticPops = 0;
+let popPromiseChain = Promise.resolve();
+let isProgrammaticPopInFlight = false;
 let prevBodyOverflow = '';
 let isGlobalListenerAttached = false;
 
@@ -29,9 +30,77 @@ function setupGlobalListeners() {
   isGlobalListenerAttached = true;
 }
 
+function syncStackEmptyCleanup() {
+  if (modalStack.length === 0) {
+    if (typeof document !== 'undefined' && prevBodyOverflow !== undefined) {
+      document.body.style.overflow = prevBodyOverflow;
+    }
+    teardownGlobalListeners();
+  }
+}
+
+function runSingleProgrammaticPop() {
+  if (typeof window === 'undefined') return Promise.resolve();
+
+  return new Promise((resolve) => {
+    let settled = false;
+    let timerId = null;
+
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      if (timerId !== null) {
+        clearTimeout(timerId);
+        timerId = null;
+      }
+      window.removeEventListener('popstate', onPopstate);
+      isProgrammaticPopInFlight = false;
+      resolve();
+    };
+
+    const onPopstate = () => {
+      finish();
+    };
+
+    isProgrammaticPopInFlight = true;
+    window.addEventListener('popstate', onPopstate);
+    timerId = setTimeout(finish, 250);
+
+    try {
+      window.history.back();
+    } catch {
+      finish();
+    }
+  });
+}
+
+/**
+ * Serializes programmatic window.history.back() calls so nested modals closing
+ * synchronously wait for each popstate (with a 250ms guard) before issuing the next pop.
+ */
+export function enqueueProgrammaticPop() {
+  if (typeof window === 'undefined') return Promise.resolve();
+  popPromiseChain = popPromiseChain
+    .catch(() => {})
+    .then(() => runSingleProgrammaticPop());
+  return popPromiseChain;
+}
+
+function removeModalEntry(instanceId, isHistoryPushedRef) {
+  const idx = modalStack.findIndex(m => m.id === instanceId);
+  if (idx !== -1) {
+    const [entry] = modalStack.splice(idx, 1);
+    if (entry && !entry.historyConsumed && isHistoryPushedRef.current) {
+      entry.historyConsumed = true;
+      isHistoryPushedRef.current = false;
+      enqueueProgrammaticPop();
+    }
+  }
+  syncStackEmptyCleanup();
+}
+
 function handleGlobalPopstate() {
-  if (pendingProgrammaticPops > 0) {
-    pendingProgrammaticPops--;
+  if (isProgrammaticPopInFlight) {
     return;
   }
 
@@ -40,23 +109,21 @@ function handleGlobalPopstate() {
     const topEntry = modalStack.pop();
     if (topEntry) {
       topEntry.historyConsumed = true;
+      if (topEntry.onHistoryConsumed) {
+        topEntry.onHistoryConsumed();
+      }
       if (topEntry.onClose) {
         topEntry.onClose();
       }
     }
-    if (modalStack.length === 0) {
-      if (prevBodyOverflow !== undefined) {
-        document.body.style.overflow = prevBodyOverflow;
-      }
-      teardownGlobalListeners();
-    }
+    syncStackEmptyCleanup();
   }
 }
 
 function handleGlobalKeydown(e) {
   if (e.key === 'Escape' && modalStack.length > 0) {
     const topEntry = modalStack[modalStack.length - 1];
-    if (topEntry && topEntry.closeOnEscape !== false) {
+    if (topEntry && topEntry.getCloseOnEscape() !== false) {
       e.preventDefault();
       e.stopPropagation();
       topEntry.requestClose();
@@ -74,31 +141,15 @@ export function useBackNavigation({
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
+  const closeOnEscapeRef = useRef(closeOnEscape);
+  closeOnEscapeRef.current = closeOnEscape;
+
   const instanceIdRef = useRef(`${id}_${Math.random().toString(36).slice(2, 9)}`);
   const isHistoryPushedRef = useRef(false);
   const [stackDepth, setStackDepth] = useState(0);
 
   const requestClose = useCallback(() => {
-    const idx = modalStack.findIndex(m => m.id === instanceIdRef.current);
-    if (idx !== -1) {
-      const [entry] = modalStack.splice(idx, 1);
-      if (entry && !entry.historyConsumed && isHistoryPushedRef.current) {
-        isHistoryPushedRef.current = false;
-        pendingProgrammaticPops++;
-        try {
-          window.history.back();
-        } catch {}
-        setTimeout(() => {
-          if (pendingProgrammaticPops > 0) pendingProgrammaticPops--;
-        }, 400);
-      }
-    }
-    if (modalStack.length === 0) {
-      if (prevBodyOverflow !== undefined) {
-        document.body.style.overflow = prevBodyOverflow;
-      }
-      teardownGlobalListeners();
-    }
+    removeModalEntry(instanceIdRef.current, isHistoryPushedRef);
     if (onCloseRef.current) {
       onCloseRef.current();
     }
@@ -108,6 +159,8 @@ export function useBackNavigation({
     if (typeof window === 'undefined') return;
 
     if (isOpen) {
+      const instanceId = instanceIdRef.current;
+
       if (modalStack.length === 0) {
         prevBodyOverflow = document.body.style.overflow;
         setupGlobalListeners();
@@ -119,18 +172,21 @@ export function useBackNavigation({
       // Push history state so hardware back button closes this modal instead of leaving
       const stateObj = {
         ...(window.history.state || {}),
-        _dentzyModal: instanceIdRef.current,
+        _dentzyModal: instanceId,
       };
       window.history.pushState(stateObj, '');
       isHistoryPushedRef.current = true;
 
       const stackEntry = {
-        id: instanceIdRef.current,
+        id: instanceId,
         onClose: () => {
           if (onCloseRef.current) onCloseRef.current();
         },
+        onHistoryConsumed: () => {
+          isHistoryPushedRef.current = false;
+        },
         requestClose,
-        closeOnEscape,
+        getCloseOnEscape: () => closeOnEscapeRef.current,
         historyConsumed: false,
       };
 
@@ -138,29 +194,10 @@ export function useBackNavigation({
       setStackDepth(modalStack.length - 1);
 
       return () => {
-        const curIdx = modalStack.findIndex(m => m.id === instanceIdRef.current);
-        if (curIdx !== -1) {
-          const [entry] = modalStack.splice(curIdx, 1);
-          if (entry && !entry.historyConsumed && isHistoryPushedRef.current) {
-            isHistoryPushedRef.current = false;
-            pendingProgrammaticPops++;
-            try {
-              window.history.back();
-            } catch {}
-            setTimeout(() => {
-              if (pendingProgrammaticPops > 0) pendingProgrammaticPops--;
-            }, 400);
-          }
-        }
-        if (modalStack.length === 0) {
-          if (prevBodyOverflow !== undefined) {
-            document.body.style.overflow = prevBodyOverflow;
-          }
-          teardownGlobalListeners();
-        }
+        removeModalEntry(instanceId, isHistoryPushedRef);
       };
     }
-  }, [isOpen, closeOnEscape, preventScroll, requestClose]);
+  }, [isOpen, preventScroll, requestClose]);
 
   return { requestClose, stackDepth };
 }

@@ -1,17 +1,39 @@
 'use client';
 import React, { useState, useEffect } from 'react';
+import { usePathname } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronUp } from 'lucide-react';
+import './ScrollToTop.css';
+
+const SUPPRESSED_PREFIXES = [
+  '/dashboard',
+  '/admin',
+  '/staff',
+  '/login',
+  '/register',
+  '/forgot-password',
+  '/invoice',
+];
 
 /**
  * ScrollToTop — Circular progress ring button with scroll percentage tracking.
- * Appears after 300px scroll, shows ring fill tracking page scroll.
+ * Appears after 300px scroll on scrollable marketing routes, suppressed on portal/auth routes.
  */
 const ScrollToTop = () => {
+  const pathname = usePathname() || '';
+  const isSuppressed = SUPPRESSED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+
   const [visible, setVisible] = useState(false);
   const [progress, setProgress] = useState(0);
 
   useEffect(() => {
+    if (isSuppressed) {
+      setVisible(false);
+      return;
+    }
+
     const handleScroll = () => {
       const scrollY = window.scrollY;
       setVisible(scrollY > 300);
@@ -20,9 +42,13 @@ const ScrollToTop = () => {
       const pct = docHeight > 0 ? Math.min(scrollY / docHeight, 1) : 0;
       setProgress(pct);
     };
+
+    handleScroll();
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+  }, [isSuppressed]);
+
+  if (isSuppressed) return null;
 
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -39,20 +65,8 @@ const ScrollToTop = () => {
     <AnimatePresence>
       {visible && (
         <motion.button
-          className="fixed bottom-24 right-4 z-50 sm:bottom-8 sm:right-8 w-11 h-11 flex items-center justify-center rounded-full cursor-pointer transition-shadow"
-          style={{
-            background: 'rgba(255,255,255,0.52)',
-            backdropFilter: 'blur(20px) saturate(1.6) url("#dz-glass")',
-            WebkitBackdropFilter: 'blur(20px) saturate(1.6)',
-            border: '1px solid rgba(112,140,128,0.2)',
-            boxShadow: [
-              'inset 0 1px 0 rgba(255,255,255,0.72)',
-              'inset 1px 0 0.5px rgba(112,140,128,0.2)',
-              'inset -1px 0 0.5px rgba(112,140,128,0.2)',
-              'inset 0 -1px 0 rgba(112,140,128,0.1)',
-              '0 4px 12px rgba(30,80,56,0.07)',
-            ].join(', '),
-          }}
+          type="button"
+          className="scroll-to-top"
           onClick={scrollToTop}
           aria-label="Scroll to top"
           initial={{ opacity: 0, scale: 0.6, y: 20 }}
@@ -67,13 +81,14 @@ const ScrollToTop = () => {
             width={size}
             height={size}
             viewBox={`0 0 ${size} ${size}`}
+            aria-hidden="true"
           >
             <circle
               cx={size / 2}
               cy={size / 2}
               r={radius}
               fill="none"
-              stroke="rgba(112, 140, 128, 0.15)"
+              stroke="rgba(112, 140, 128, 0.18)"
               strokeWidth={strokeWidth}
             />
             <circle
