@@ -2,13 +2,13 @@
 /**
  * Footer — 4-column dark theme footer for Dentzy.
  *
- * Columns: Brand & Quick Links | Contact Us | WhatsApp QR (Custom Styled) | Disclaimer
- * Bottom bar with copyright & legal links.
+ * Columns: Quick Links | Contact Us | WhatsApp (QR on desktop, direct CTA on mobile) | Disclaimer
+ * Bottom bar with copyright.
  */
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { QRCode } from 'react-qrcode-logo';
-import { MapPin, Phone, Mail, Clock, AlertTriangle, Info, ShieldAlert } from 'lucide-react';
+import { MapPin, Phone, Mail, Clock, AlertTriangle, Info, ShieldAlert, MessageCircle } from 'lucide-react';
 
 import './Footer.css';
 
@@ -99,22 +99,22 @@ const Footer = ({ whatsappLink = WHATSAPP_LINK }) => {
 
           <ul className="dz-footer__contact-list">
             <li>
-              <MapPin size={16} className="dz-footer__contact-icon" />
+              <MapPin size={16} className="dz-footer__contact-icon" aria-hidden="true" />
               <div>
                 <span className="dz-footer__contact-primary">Namrata Dental Solutions</span>
-                <span className="dz-footer__contact-secondary">Vasai-Virar, Maharashtra</span>
+                <span className="dz-footer__contact-secondary">Dindayal Nagar, Vasai West - 401202, Maharashtra, India</span>
               </div>
             </li>
             <li>
-              <Phone size={16} className="dz-footer__contact-icon" />
+              <Phone size={16} className="dz-footer__contact-icon" aria-hidden="true" />
               <a href="tel:+919503668112" className="dz-footer__contact-primary dz-footer__contact-link">+91 95036 68112</a>
             </li>
             <li>
-              <Mail size={16} className="dz-footer__contact-icon" />
+              <Mail size={16} className="dz-footer__contact-icon" aria-hidden="true" />
               <a href="mailto:support@dentzy.in" className="dz-footer__contact-primary dz-footer__contact-link">support@dentzy.in</a>
             </li>
             <li>
-              <Clock size={16} className="dz-footer__contact-icon" />
+              <Clock size={16} className="dz-footer__contact-icon" aria-hidden="true" />
               <div>
                 <span className="dz-footer__contact-primary">Mon – Sat | 9:00 AM – 7:00 PM</span>
                 <span className="dz-footer__contact-secondary">(Order related query)</span>
@@ -123,14 +123,14 @@ const Footer = ({ whatsappLink = WHATSAPP_LINK }) => {
           </ul>
         </div>
 
-        {/* ═══ Column 3: WhatsApp QR (Advanced Styled) ═══ */}
+        {/* ═══ Column 3: WhatsApp (Desktop QR + Mobile CTA) ═══ */}
         <div className="dz-footer__col dz-footer__qr">
           <h3 className="dz-footer__heading">
             <span>WHATSAPP</span>
             <span className="dz-footer__heading-line" />
           </h3>
 
-          <div className="dz-footer__qr-container">
+          <div className="dz-footer__qr-container dz-footer__qr-desktop">
             <div className="dz-footer__qr-box">
               {mounted ? (
                 <QRCode
@@ -166,6 +166,19 @@ const Footer = ({ whatsappLink = WHATSAPP_LINK }) => {
               Scan for Quick Access
             </div>
           </div>
+
+          <div className="dz-footer__wa-mobile">
+            <a
+              href={whatsappLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="dz-footer__wa-cta"
+            >
+              <MessageCircle size={18} aria-hidden="true" />
+              <span>Chat on WhatsApp</span>
+            </a>
+            <p className="dz-footer__wa-note">Quick order updates &amp; digital scan desk</p>
+          </div>
         </div>
 
         {/* ═══ Column 4: Disclaimer ═══ */}
@@ -178,7 +191,7 @@ const Footer = ({ whatsappLink = WHATSAPP_LINK }) => {
           <ul className="dz-footer__disclaimer-list">
             {DISCLAIMERS.map(({ icon: Icon, text }, i) => (
               <li key={i} className="dz-footer__disclaimer-item">
-                <Icon size={15} className="dz-footer__disclaimer-icon" />
+                <Icon size={15} className="dz-footer__disclaimer-icon" aria-hidden="true" />
                 <p>{text}</p>
               </li>
             ))}

@@ -1,21 +1,17 @@
 'use client';
 /**
- * MobileHome -- Complete mobile landing page.
- * 100% parity with all 16 desktop sections.
+ * MobileHome -- Mobile landing page.
+ * Lightweight WebP media, clinical Dentzy typography, and touch-native forms.
  * Zero emojis. All SVG icons.
  */
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import React, { useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { ShieldCheck, Clock, Layers, Headphones, Send, Loader2, MapPin, Phone, Mail } from 'lucide-react';
-import { TwentyFirstIconButton } from '../../components/ui/twentyfirst-icon-button';
 import { ThankYouAnimation } from '../../components/ui/thank-you-animation';
-import { useAuth } from '../../context/AuthContext';
 import { getContactUrl } from '../../api/client';
 import MobileHeader from '../../components/mobile/MobileHeader';
 import Footer from '../../components/Footer';
-const dentzyLogo = '/dentzy-logo-v2.png';
 import './MobileHome.css';
 import { Ico } from '../../components/common/DashboardIcons';
 import {
@@ -28,6 +24,7 @@ import {
   ABOUT_DATA,
   PERFECT_SMILE_DATA,
   FUTURE_SERVICES,
+  CONTACT_INFO,
 } from '../../data/landingContent';
 
 /* ============================================================
@@ -44,12 +41,12 @@ const WHY_ICONS = {
    COMPONENT
 ============================================================ */
 const MobileHome = () => {
-  const router = useRouter();
-  const { user, logout } = useAuth();
-
-  // Contact form state
   const [formData, setFormData] = useState({
-    user_name: '', user_email: '', contact_number: '', subject: '', message: '',
+    user_name: '',
+    user_email: '',
+    contact_number: '',
+    subject: '',
+    message: '',
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -83,9 +80,12 @@ const MobileHome = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: trimmedName, email: trimmedEmail,
-          phone: formData.contact_number.trim(), subject: formData.subject.trim(),
-          message: trimmedMessage, hp_website: hpWebsite,
+          name: trimmedName,
+          email: trimmedEmail,
+          phone: formData.contact_number.trim(),
+          subject: formData.subject.trim(),
+          message: trimmedMessage,
+          hp_website: hpWebsite,
         }),
       });
       const data = await response.json().catch(() => ({}));
@@ -98,16 +98,14 @@ const MobileHome = () => {
       }
     } catch {
       setStatusMessage({ type: 'error', text: 'Failed to connect to the server. Please try again later.' });
-    } finally { setIsSubmitting(false); }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleReset = () => {
     setIsSubmitted(false);
     setStatusMessage({ type: '', text: '' });
-  };
-
-  const scrollTo = (id) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
   };
 
   return (
@@ -118,37 +116,43 @@ const MobileHome = () => {
 
         {/* 1. Hero Banner */}
         <section className="m-hero" id="home">
-          <video className="m-hero__video" autoPlay loop muted playsInline>
-            <source src={HERO_MEDIA.videoSrc} type="video/mp4" />
-          </video>
+          <img
+            className="m-hero__img"
+            src="/images/hero-mobile.webp"
+            alt="Dentzy dental laboratory precision craftsmanship"
+            width={768}
+            height={512}
+            decoding="async"
+          />
           <div className="m-hero__overlay" />
           <div className="m-hero__text">
             <h1>
-              <span className="m-hero__line1">CRAF<span className="dentzy-t">T</span>ED WITH CARE</span>
+              <span className="m-hero__line1">{HERO_MEDIA.line1}</span>
               <span className="m-hero__line2">{HERO_MEDIA.line2}</span>
             </h1>
+            <Link href="/login" className="m-hero__cta">Doctor Portal Login</Link>
           </div>
         </section>
 
-        {/* 3. Intro / Mission */}
+        {/* 2. Intro / Mission */}
         <section className="m-intro-section">
           <h2 className="m-section-title">
             <span className="m-intro-highlight">Your Partner In Modern Dentistry</span>
           </h2>
           <p className="m-intro-text">
-            At <span className="dentzy-brand">DEN<span className="dentzy-t">T</span>ZY</span>, we don&apos;t just take orders; we provide solutions. Our dedicated technical support team
-            is available for real-time case consultations, ensuring every restoration fits perfectly the first time.
+            At <span className="dentzy-brand">DEN<span className="dentzy-t">T</span>ZY</span>, we don&apos;t just take orders; we provide collaborative laboratory solutions. Our dedicated technical support team
+            is available for real-time case consultations, ensuring every restoration fits accurately the first time.
           </p>
         </section>
 
-        {/* 4. Services Horizontal Scroll */}
+        {/* 3. Services Horizontal Scroll */}
         <section className="m-services-section" id="services">
           <h2 className="m-section-title">Our Signature Services</h2>
           <div className="m-services-scroll">
             {SERVICES_DATA.map((s) => (
               <div key={s.key} className="m-service-card">
                 <div className="m-service-card__img">
-                  <img src={s.image} alt={s.title} loading="lazy" />
+                  <img src={s.image} alt={s.title} loading="lazy" decoding="async" />
                 </div>
                 <div className="m-service-card__body">
                   <h3>{s.title}</h3>
@@ -159,9 +163,9 @@ const MobileHome = () => {
           </div>
         </section>
 
-        {/* 5. Process */}
+        {/* 4. Process */}
         <section className="m-process-section">
-          <h2 className="m-section-title" style={{ color: 'var(--dz-color-text-primary, #333)' }}>
+          <h2 className="m-section-title">
             The <span className="dentzy-brand">DEN<span className="dentzy-t">T</span>ZY</span> Process
           </h2>
           <div className="m-process-steps">
@@ -171,9 +175,11 @@ const MobileHome = () => {
                   <div className="m-process-step__num">{item.step}</div>
                   <span className="m-process-step__label">{item.label}</span>
                 </div>
-                {i < PROCESS_STEPS.length - 1 && <div className="m-process-arrow">
-                  {Ico.arrowRight(16, 2.5)}
-                </div>}
+                {i < PROCESS_STEPS.length - 1 && (
+                  <div className="m-process-arrow" aria-hidden="true">
+                    {Ico.arrowRight(16, 2.5)}
+                  </div>
+                )}
               </React.Fragment>
             ))}
           </div>
@@ -183,12 +189,12 @@ const MobileHome = () => {
               <p>{PROCESS_COPY.cuzSubtitle}</p>
             </div>
             <div className="m-cuz-image">
-              <img src={PROCESS_COPY.cuzImage} alt={PROCESS_COPY.cuzAlt} loading="lazy" />
+              <img src={PROCESS_COPY.cuzImage} alt={PROCESS_COPY.cuzAlt} loading="lazy" decoding="async" />
             </div>
           </div>
         </section>
 
-        {/* 6. CTA Banner */}
+        {/* 5. CTA Banner */}
         <section className="m-cta-banner">
           <div className="m-cta-inner">
             <h2>ARE YOU A DENTIST?</h2>
@@ -196,11 +202,15 @@ const MobileHome = () => {
           </div>
         </section>
 
-        {/* 7. About Dentzy */}
+        {/* 6. About Dentzy */}
         <section className="m-about-section" id="about">
-          <video className="m-about-video" autoPlay loop muted playsInline preload="none">
-            <source src={HERO_MEDIA.aboutVideoSrc} type="video/mp4" />
-          </video>
+          <img
+            className="m-about-img"
+            src="/images/about-mobile.webp"
+            alt="About Dentzy dental laboratory"
+            loading="lazy"
+            decoding="async"
+          />
           <div className="m-about-overlay" />
           <div className="m-about-content">
             <h2>About <span className="dentzy-brand--light">DEN<span className="dentzy-t">T</span>ZY</span></h2>
@@ -208,14 +218,14 @@ const MobileHome = () => {
           </div>
         </section>
 
-        {/* 8. About Details */}
+        {/* 7. About Details */}
         <section className="m-details-section">
           <h2 className="m-section-title">{ABOUT_DATA.detailsTitle}</h2>
           <div className="m-details-intro">
             <p>
               At <span className="dentzy-brand">DEN<span className="dentzy-t">T</span>ZY</span>, we are dedicated to delivering the restorations that meet the needs of today&apos;s dentistry.
               We ensure consistent quality, accuracy, and aesthetics in every case we handle.
-              Our focus is simple - to support dentists with reliable solutions that help create
+              Our focus is simple — to support dentists with reliable solutions that help create
               confident, natural-looking smiles.
             </p>
           </div>
@@ -231,61 +241,53 @@ const MobileHome = () => {
             </div>
             <div className="m-details-card">
               <p>
-                After observing the frequent friction between dental laboratories and clinicians -- often caused by
-                poor customer service and a lack of mutual understanding -- we recognized a significant gap in the
+                After observing the frequent friction between dental laboratories and clinicians — often caused by
+                poor customer service and a lack of mutual understanding — we recognized a significant gap in the
                 industry. To bridge this divide, we envisioned a fully digital dental laboratory ecosystem.
               </p>
             </div>
           </div>
         </section>
 
-        {/* 9. Perfect Smile */}
+        {/* 8. Perfect Smile */}
         <section className="m-smile-section">
           <div className="m-smile-content">
             <h2>{PERFECT_SMILE_DATA.headlineLines.join(' ')}</h2>
             <p className="m-smile-sub">{PERFECT_SMILE_DATA.subtitle}</p>
             <div className="m-smile-brand">
-              <span>DEN<span className="m-accent">T</span>ZY</span>
+              <span className="dentzy-brand">DEN<span className="dentzy-t">T</span>ZY</span>
             </div>
             <p className="m-smile-footer">{PERFECT_SMILE_DATA.footerLines.join(' ')}</p>
           </div>
           <div className="m-smile-img">
-            <img src={PERFECT_SMILE_DATA.image} alt={PERFECT_SMILE_DATA.imageAlt} loading="lazy" />
+            <img src={PERFECT_SMILE_DATA.image} alt={PERFECT_SMILE_DATA.imageAlt} loading="lazy" decoding="async" />
           </div>
         </section>
 
-        {/* 10. Partner Section */}
-        <section className="m-partner-section">
-          <div className="m-partner-overlay" />
-          <div className="m-partner-content">
-            <h2>Your Partner In Modern Dentistry</h2>
-            <p>
-              At <span className="dentzy-brand">DEN<span className="dentzy-t">T</span>ZY</span>, we are not just a dental laboratory -- we are a collaborative partner committed to improving
-              workflows, strengthening professional relationships, and supporting the future of modern dentistry.
-            </p>
-          </div>
-        </section>
-
-        {/* 11. Products Intro */}
+        {/* 9. Products Intro */}
         <section className="m-products-intro" id="products">
-          <video className="m-products-video" autoPlay loop muted playsInline preload="none">
-            <source src={HERO_MEDIA.productsVideoSrc} type="video/mp4" />
-          </video>
+          <img
+            className="m-products-img"
+            src="/images/products-mobile.webp"
+            alt="Dentzy dental restorations and products"
+            loading="lazy"
+            decoding="async"
+          />
           <div className="m-products-overlay" />
           <div className="m-products-content">
-            <h2>Our PRODUC<span className="m-accent">T</span>S</h2>
+            <h2>Our PRODUCTS</h2>
             <p>Precision You Can Rely On</p>
           </div>
         </section>
 
-        {/* 12. Products Catalog (DentzyMakesUs) */}
+        {/* 10. Products Catalog (DentzyMakesUs) */}
         <section className="m-catalog-section">
           <h2 className="m-section-title">This Is What Makes Us <span className="dentzy-brand">DEN<span className="dentzy-t">T</span>ZY</span></h2>
           <div className="m-catalog-list">
             {PRODUCTS_DATA.map((p) => (
               <div key={p.key} className="m-catalog-card">
                 <div className="m-catalog-img">
-                  <img src={p.image} alt={p.title} loading="lazy" />
+                  <img src={p.image} alt={p.title} loading="lazy" decoding="async" />
                 </div>
                 <div className="m-catalog-body">
                   <h3>{p.title}</h3>
@@ -296,19 +298,19 @@ const MobileHome = () => {
           </div>
         </section>
 
-        {/* 13. Why Dentzy */}
+        {/* 11. Why Dentzy */}
         <section className="m-why-section" id="why-choose">
           <h2 className="m-section-title">Why Choose <span className="dentzy-brand">DEN<span className="dentzy-t">T</span>ZY</span>?</h2>
-          <div className="m-why-cards">
+          <div className="m-why-list">
             {WHY_CHOOSE_DATA.map((w) => {
               const Icon = WHY_ICONS[w.key];
               return (
-                <div key={w.key} className="m-why-card">
-                  <span className="m-why-icon">
+                <div key={w.key} className="m-why-item">
+                  <span className="m-why-icon" aria-hidden="true">
                     {Icon && <Icon size={18} />}
                   </span>
                   <div className="m-why-text">
-                    <h4>{w.title}</h4>
+                    <h3>{w.title}</h3>
                     <p>{w.desc}</p>
                   </div>
                 </div>
@@ -317,83 +319,167 @@ const MobileHome = () => {
           </div>
         </section>
 
-        {/* 14. Future Services */}
+        {/* 12. Future Services */}
         <section className="m-future-section">
           <p className="m-future-text">
             {FUTURE_SERVICES.text}
           </p>
         </section>
 
-        {/* 15. Connect With Us */}
+        {/* 13. Connect With Us */}
         <section className="m-connect-section" id="contact">
-          <h2 className="m-connect-title">CONNEC<span className="m-accent">T</span></h2>
+          <h2 className="m-connect-title">CONNECT</h2>
           <p className="m-connect-sub">WITH US</p>
         </section>
 
-        {/* 16. Contact Form */}
+        {/* 14. Contact Details & Inquiry Form */}
         <section className="m-contact-form-section" id="contact-form">
+          <div className="m-contact-info-card">
+            <h2 className="m-section-title">Reach Our Lab Desk</h2>
+            <ul className="m-contact-info-list">
+              <li className="m-contact-info-row">
+                <MapPin size={18} className="m-contact-info-icon" aria-hidden="true" />
+                <span>{CONTACT_INFO.fullAddress}</span>
+              </li>
+              <li className="m-contact-info-row">
+                <Phone size={18} className="m-contact-info-icon" aria-hidden="true" />
+                <a href={CONTACT_INFO.phoneHref} className="m-contact-info-link">{CONTACT_INFO.phone}</a>
+              </li>
+              <li className="m-contact-info-row">
+                <Mail size={18} className="m-contact-info-icon" aria-hidden="true" />
+                <a href={CONTACT_INFO.emailHref} className="m-contact-info-link">{CONTACT_INFO.email}</a>
+              </li>
+              <li className="m-contact-info-row">
+                <Clock size={18} className="m-contact-info-icon" aria-hidden="true" />
+                <span>{CONTACT_INFO.hours}</span>
+              </li>
+            </ul>
+          </div>
+
           <div className="m-contact-card">
             <AnimatePresence mode="wait">
               {!isSubmitted ? (
                 <form className="m-contact-form" onSubmit={handleSubmit} noValidate key="form">
                   <div className="m-cf-field">
-                    <label className="m-cf-label">Name *</label>
-                    <input type="text" name="user_name" placeholder="Dr. Rajesh Sharma"
-                      className="m-cf-input" value={formData.user_name} onChange={handleChange}
-                      maxLength={100} required />
+                    <label className="m-cf-label" htmlFor="m-cf-name">Name *</label>
+                    <input
+                      id="m-cf-name"
+                      type="text"
+                      name="user_name"
+                      placeholder="Dr. Rajesh Sharma"
+                      autoComplete="name"
+                      className="m-cf-input"
+                      value={formData.user_name}
+                      onChange={handleChange}
+                      maxLength={100}
+                      required
+                    />
                   </div>
 
                   <div className="m-cf-row">
                     <div className="m-cf-field">
-                      <label className="m-cf-label">Email *</label>
-                      <input type="email" name="user_email" placeholder="doctor@clinic.com"
-                        className="m-cf-input" value={formData.user_email} onChange={handleChange}
-                        maxLength={100} required />
+                      <label className="m-cf-label" htmlFor="m-cf-email">Email *</label>
+                      <input
+                        id="m-cf-email"
+                        type="email"
+                        name="user_email"
+                        placeholder="doctor@clinic.com"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        autoComplete="email"
+                        inputMode="email"
+                        className="m-cf-input"
+                        value={formData.user_email}
+                        onChange={handleChange}
+                        maxLength={100}
+                        required
+                      />
                     </div>
                     <div className="m-cf-field">
-                      <label className="m-cf-label">Phone</label>
-                      <input type="tel" name="contact_number" placeholder="+91 98765 43210"
-                        className="m-cf-input" value={formData.contact_number} onChange={handleChange}
-                        maxLength={20} />
+                      <label className="m-cf-label" htmlFor="m-cf-phone">Phone</label>
+                      <input
+                        id="m-cf-phone"
+                        type="tel"
+                        name="contact_number"
+                        placeholder="+91 98765 43210"
+                        inputMode="tel"
+                        autoComplete="tel"
+                        className="m-cf-input"
+                        value={formData.contact_number}
+                        onChange={handleChange}
+                        maxLength={20}
+                      />
                     </div>
                   </div>
 
                   <div className="m-cf-field">
-                    <label className="m-cf-label">Subject</label>
-                    <input type="text" name="subject" placeholder="Zirconia Case Inquiry"
-                      className="m-cf-input" value={formData.subject} onChange={handleChange}
-                      maxLength={200} />
+                    <label className="m-cf-label" htmlFor="m-cf-subject">Subject</label>
+                    <input
+                      id="m-cf-subject"
+                      type="text"
+                      name="subject"
+                      placeholder="Zirconia Case Inquiry"
+                      className="m-cf-input"
+                      value={formData.subject}
+                      onChange={handleChange}
+                      maxLength={200}
+                    />
                   </div>
 
                   <div className="m-cf-field">
-                    <label className="m-cf-label">Message *</label>
-                    <textarea name="message" placeholder="Please describe your clinical case or inquiry..."
-                      className="m-cf-input m-cf-textarea" rows={4}
-                      value={formData.message} onChange={handleChange}
-                      maxLength={15000} required />
+                    <label className="m-cf-label" htmlFor="m-cf-message">Message *</label>
+                    <textarea
+                      id="m-cf-message"
+                      name="message"
+                      placeholder="Please describe your clinical case or inquiry..."
+                      className="m-cf-input m-cf-textarea"
+                      rows={4}
+                      value={formData.message}
+                      onChange={handleChange}
+                      maxLength={15000}
+                      required
+                    />
                   </div>
 
                   {/* Honeypot */}
-                  <div style={{ position: 'absolute', left: '-9999px', opacity: 0, height: 0, overflow: 'hidden' }}
-                    aria-hidden="true">
-                    <input type="text" name="hp_website" tabIndex={-1} autoComplete="off"
-                      value={hpWebsite} onChange={(e) => setHpWebsite(e.target.value)} />
+                  <div
+                    style={{ position: 'absolute', left: '-9999px', opacity: 0, height: 0, overflow: 'hidden' }}
+                    aria-hidden="true"
+                  >
+                    <input
+                      type="text"
+                      name="hp_website"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      value={hpWebsite}
+                      onChange={(e) => setHpWebsite(e.target.value)}
+                    />
                   </div>
 
                   {statusMessage.text && (
-                    <div className={`m-cf-msg m-cf-msg--${statusMessage.type}`}>{statusMessage.text}</div>
+                    <div className={`m-cf-msg m-cf-msg--${statusMessage.type}`} role="alert">
+                      {statusMessage.text}
+                    </div>
                   )}
 
-                  <TwentyFirstIconButton
+                  <button
                     type="submit"
-                    icon={isSubmitting ? <Loader2 size={20} className="animate-spin" /> : <Send size={20} />}
-                    title={isSubmitting ? 'Sending...' : 'Send Message'}
-                    ariaLabel="Send Message"
-                    variant="primary"
-                    size="lg"
+                    className="m-cf-submit"
                     disabled={isSubmitting}
-                    style={{ width: '100%', marginTop: '8px' }}
-                  />
+                  >
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 size={18} className="m-cf-spinner" aria-hidden="true" />
+                        <span>Sending…</span>
+                      </>
+                    ) : (
+                      <>
+                        <Send size={18} aria-hidden="true" />
+                        <span>Send Message</span>
+                      </>
+                    )}
+                  </button>
                 </form>
               ) : (
                 <ThankYouAnimation key="thanks" onReset={handleReset} />
@@ -401,7 +487,8 @@ const MobileHome = () => {
             </AnimatePresence>
           </div>
         </section>
-        {/* 17. Footer */}
+
+        {/* 15. Footer */}
         <Footer />
       </main>
     </div>
