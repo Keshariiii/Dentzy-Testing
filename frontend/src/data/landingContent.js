@@ -115,7 +115,7 @@ export const PROCESS_COPY = {
 export const WHY_CHOOSE_DATA = [
   { key: 'quality', title: 'Quality Guarantee', desc: '5-10 years warranty on all restorations' },
   { key: 'turnaround', title: 'Fast Turnaround', desc: '5-7 days standard, 2-3 days rush' },
-  { key: 'digital', title: 'Digital Workflow', desc: 'STL uploads for digital impressions' },
+  { key: 'digital', title: 'Digital Workflow', desc: 'Digital .stl scans via WhatsApp Lab Desk' },
   { key: 'support', title: 'Dedicated Support', desc: 'Mon-Sat, 9 AM - 7 PM IST' },
 ];
 

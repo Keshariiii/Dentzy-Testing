@@ -39,17 +39,19 @@
   background: var(--dz-color-charcoal, #1e2824);
 }
 
-.m-hero__img {
+.m-hero__video {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  z-index: 0;
 }
 
 .m-hero__overlay {
   position: absolute;
   inset: 0;
+  z-index: 1;
   background: linear-gradient(180deg, rgba(14, 24, 19, 0.56) 0%, rgba(14, 24, 19, 0.76) 100%);
 }
 
@@ -78,6 +80,7 @@
   font-weight: 800;
   letter-spacing: 0.04em;
   line-height: 1.15;
+  text-wrap: balance;
 }
 
 .m-hero__line2 {
@@ -87,37 +90,6 @@
   letter-spacing: 0.08em;
 }
 
-.m-hero__cta {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  margin-top: var(--dz-space-5, 20px);
-  padding: var(--dz-space-3, 12px) var(--dz-space-6, 24px);
-  border-radius: var(--dz-radius-full, 9999px);
-  background: var(--dz-color-primary-accent, #1e5038);
-  color: #ffffff;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  text-decoration: none;
-  transition: background var(--dz-transition-fast, 0.15s ease), transform var(--dz-transition-fast, 0.15s ease);
-}
-
-.m-hero__cta:hover,
-.m-hero__cta:active {
-  background: #174230;
-}
-
-.m-hero__cta:focus-visible,
-.m-cta-btn:focus-visible {
-  outline: 2px solid var(--dz-color-primary-light, #a3bfb1);
-  outline-offset: 3px;
-}
-
-.m-hero__cta:active {
-  transform: scale(0.98);
-}
-
 /* ── Shared Section Headings ────────────────────────────────── */
 .m-section-title {
   font-size: 1.3125rem;
@@ -125,6 +97,7 @@
   color: var(--dz-color-charcoal, #1e2824);
   line-height: 1.25;
   margin: 0 0 var(--dz-space-3, 12px);
+  text-wrap: balance;
 }
 
 /* ── Intro ──────────────────────────────────────────────────── */
@@ -143,6 +116,7 @@
   color: #374151;
   line-height: 1.65;
   margin: 0;
+  text-wrap: pretty;
 }
 
 /* ── Services Horizontal Scroll ─────────────────────────────── */
@@ -355,6 +329,11 @@
   transform: scale(0.98);
 }
 
+.m-cta-btn:focus-visible {
+  outline: 2px solid var(--dz-color-primary-light, #a3bfb1);
+  outline-offset: 3px;
+}
+
 /* ── About Dentzy ───────────────────────────────────────────── */
 .m-about-section {
   position: relative;
@@ -366,17 +345,19 @@
   background: var(--dz-color-charcoal, #1e2824);
 }
 
-.m-about-img {
+.m-about-video {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  z-index: 0;
 }
 
 .m-about-overlay {
   position: absolute;
   inset: 0;
+  z-index: 1;
   background: linear-gradient(180deg, rgba(14, 24, 19, 0.68) 0%, rgba(14, 24, 19, 0.76) 100%);
 }
 
@@ -398,6 +379,7 @@
   margin: 0 0 var(--dz-space-2, 8px);
   letter-spacing: 0.04em;
   line-height: 1.25;
+  text-wrap: balance;
 }
 
 .m-about-content p {
@@ -447,6 +429,7 @@
   color: #374151;
   line-height: 1.65;
   margin: 0;
+  text-wrap: pretty;
 }
 
 /* ── Perfect Smile ──────────────────────────────────────────── */
@@ -468,6 +451,7 @@
   color: var(--dz-color-charcoal, #1e2824);
   margin: 0 0 var(--dz-space-2, 8px);
   line-height: 1.25;
+  text-wrap: balance;
 }
 
 .m-smile-sub {
@@ -517,17 +501,19 @@
   background: var(--dz-color-charcoal, #1e2824);
 }
 
-.m-products-img {
+.m-products-video {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  z-index: 0;
 }
 
 .m-products-overlay {
   position: absolute;
   inset: 0;
+  z-index: 1;
   background: linear-gradient(180deg, rgba(14, 24, 19, 0.62) 0%, rgba(14, 24, 19, 0.76) 100%);
 }
 
@@ -549,6 +535,7 @@
   margin: 0 0 var(--dz-space-2, 8px);
   letter-spacing: 0.04em;
   line-height: 1.25;
+  text-wrap: balance;
 }
 
 .m-products-content p {
@@ -605,6 +592,7 @@
   color: #374151;
   line-height: 1.6;
   margin: 0;
+  text-wrap: pretty;
 }
 
 /* ── Why Section (Editorial Divider List) ───────────────────── */
@@ -777,7 +765,7 @@
 
 .m-contact-card {
   background: var(--dz-color-bg-surface, #ffffff);
-  border: 1px solid var(--dz-color-border, #e2e8f0);
+  border: 1px solid var(--dz-color-border-mint, #e2ece6);
   border-radius: var(--dz-radius-lg, 14px);
   padding: var(--dz-space-6, 24px) var(--dz-space-5, 20px);
   position: relative;

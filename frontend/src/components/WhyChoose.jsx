@@ -16,7 +16,7 @@ const WHY_ITEMS = [
   },
   {
     title: 'Digital Workflow',
-    desc: 'STL uploads for digital impressions',
+    desc: 'Digital .stl scans via WhatsApp Lab Desk',
     Icon: Layers,
   },
   {

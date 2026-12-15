@@ -16,7 +16,7 @@ import PaymentDetailModal from '../../components/PaymentDetailModal';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import BaseModal from '../../components/ui/BaseModal';
 import PrintableInvoice from '../../components/common/PrintableInvoice';
-import useDashboardUrlState from '../../hooks/useDashboardUrlState';
+import useDashboardUrlState, { navigateUrlParams } from '../../hooks/useDashboardUrlState';
 import EmptyState from '../../components/common/EmptyState';
 import StaffManagementView from '../../admin/StaffManagementView';
 import MaintenanceModeController from '../../admin/MaintenanceModeController';
@@ -36,6 +36,7 @@ import SubViewHeader from '../../components/common/SubViewHeader';
 import MonthFilterBar from '../../components/common/MonthFilterBar';
 import { BatchFloatingBar, BatchPaymentModal, PaymentModeToggle, validateBatchPaymentForm } from '../../components/common/BatchSettlementFlow';
 import DentzySearchBar from '../../components/common/DentzySearchBar';
+import { TICKER_MESSAGES } from '../../components/dashboard/shared/constants';
 
 const SETTINGS_SUBVIEW_TITLES = {
   notice: 'Dentist Portal Notice Bar',
@@ -97,9 +98,9 @@ const MobileAdminDashboard = () => {
   useEffect(() => { authFetchRef.current = authFetch; }, [authFetch]);
 
   // Primary view: 'dentists' | 'staff' | 'settings' (URL synced)
-  const [rawAdminView, setAdminView] = useDashboardUrlState('view', 'dentists');
+  const [rawAdminView] = useDashboardUrlState('view', 'dentists');
   // Dentist sub-view: null (landing) | 'users' | 'orders' | 'payments' (URL synced)
-  const [rawDentistSubView, setDentistSubView] = useDashboardUrlState('sub', null);
+  const [rawDentistSubView] = useDashboardUrlState('sub', null);
   // Staff sub-view: null (landing) | 'members' | 'attendance' | 'inventory' | 'metrics' (URL synced)
   const [staffSubView, setStaffSubView] = useDashboardUrlState('staffSub', null);
 
@@ -110,10 +111,9 @@ const MobileAdminDashboard = () => {
   // Clean up legacy or corrupted query params in URL without polluting history stack
   useEffect(() => {
     if (rawAdminView === 'users') {
-      setAdminView('dentists', { replace: true });
-      setDentistSubView('users', { replace: true });
+      navigateUrlParams({ view: 'dentists', sub: 'users' }, { replace: true });
     }
-  }, [rawAdminView, setAdminView, setDentistSubView]);
+  }, [rawAdminView]);
   // Staff view state
   const [staffList, setStaffList] = useState([]);
   const [loadingStaff, setLoadingStaff] = useState(true);
@@ -129,7 +129,6 @@ const MobileAdminDashboard = () => {
   const [loadingUsers, setLoadingUsers]   = useState(true);
   const [sortOrder, setSortOrder]         = useState('desc');
   const [search, setSearch]               = useState('');
-  const [visiblePw, setVisiblePw]         = useState(null);
   const [selectedUserId, setSelectedUserId] = useState(null);
 
   // Orders view state
@@ -171,28 +170,14 @@ const MobileAdminDashboard = () => {
 
   // Notice bar settings state
   const [noticeEnabled, setNoticeEnabled] = useState(true);
-  const [noticeMessages, setNoticeMessages] = useState([
-    'Welcome to Dentzy Clinical Lab Portal',
-    'Standard turnaround: 5-7 working days  |  Rush: 2-3 working days',
-    'New: Zirconia monolithic crowns with multi-shade gradients now available',
-    'Submit STL files for faster digital impression processing',
-    'Invoices are generated upon case dispatch — check the Payments tab',
-    'All cases backed by the Dentzy 5-10 Years Quality Guarantee',
-    'Lab support: Mon-Sat, 9 AM to 7 PM IST',
-  ]);
+  const [noticeMessages, setNoticeMessages] = useState(() => [...TICKER_MESSAGES]);
   const [noticeNewMsg, setNoticeNewMsg] = useState('');
   const [noticeSaving, setNoticeSaving] = useState(false);
   const [noticeLoaded, setNoticeLoaded] = useState(false);
 
   // Staff notice bar settings state
   const [staffNoticeEnabled, setStaffNoticeEnabled] = useState(true);
-  const [staffNoticeMessages, setStaffNoticeMessages] = useState([
-    'Welcome to Dentzy Lab Operations Portal',
-    'Ensure all case scans & QC checklists are logged before dispatch',
-    'Priority cases marked Urgent must be completed within 24 hours',
-    'Standard daily shift handover meeting at 6:00 PM',
-    'Lab Support & Rush Desk hotline: +91 9503668112',
-  ]);
+  const [staffNoticeMessages, setStaffNoticeMessages] = useState(() => [...STAFF_TICKER_MESSAGES]);
   const [staffNoticeNewMsg, setStaffNoticeNewMsg] = useState('');
   const [staffNoticeSaving, setStaffNoticeSaving] = useState(false);
   const [staffNoticeLoaded, setStaffNoticeLoaded] = useState(false);
@@ -560,7 +545,7 @@ const MobileAdminDashboard = () => {
   };
 
   const toggleSelectAllPayments = () => {
-    const targetIds = filteredPaymentsForDrill.map(p => p._id);
+    const targetIds = filteredPaymentsForDrill.map(p => p.id || p._id);
     const allAreSelected = targetIds.length > 0 && targetIds.every(id => selectedPaymentIds.includes(id));
     if (allAreSelected) {
       setSelectedPaymentIds(prev => prev.filter(id => !targetIds.includes(id)));
@@ -570,7 +555,7 @@ const MobileAdminDashboard = () => {
   };
 
   const handleSelectMonthOrders = () => {
-    const monthIds = filteredPaymentsForDrill.map(p => p._id);
+    const monthIds = filteredPaymentsForDrill.map(p => p.id || p._id);
     setSelectedPaymentIds(prev => Array.from(new Set([...prev, ...monthIds])));
   };
 
@@ -770,7 +755,7 @@ const MobileAdminDashboard = () => {
     const q = orderSearch.trim().toLowerCase();
     const map = {};
     (allOrders || []).forEach(o => {
-      const id = o.owner?._id || o.ownerId || 'unknown';
+      const id = o.owner?._id ?? o.ownerId ?? 'unknown';
       if (!map[id]) map[id] = { _id: id, name: o.owner?.name || o.dentistName || 'Unknown', clinicName: o.owner?.clinicName || '', orders: [] };
       map[id].orders.push(o);
     });
@@ -791,7 +776,7 @@ const MobileAdminDashboard = () => {
     const q = paySearch.trim().toLowerCase();
     const map = {};
     (paymentData.payments || []).forEach(p => {
-      const id = p.ownerId || p.owner?._id || 'unknown';
+      const id = p.ownerId ?? p.owner?._id ?? 'unknown';
       if (!map[id]) map[id] = { _id: id, name: p.owner?.name || 'Unknown', clinicName: p.owner?.clinicName || '', payments: [], totalBilled: 0, totalCollected: 0, totalPending: 0 };
       map[id].payments.push(p);
       map[id].totalBilled += (p.amount || 0);
@@ -815,24 +800,24 @@ const MobileAdminDashboard = () => {
 
   const drillDentistOrders = React.useMemo(() => {
     if (dentistSubView !== 'orders' || !drillDentistId) return null;
-    return (
-      dentistOrderGroups.find(d => String(d._id) === String(drillDentistId)) ||
-      users.find(u => String(u._id || u.id) === String(drillDentistId)) ||
-      { _id: drillDentistId, name: 'Dentist', clinicName: '' }
-    );
+    const groupMatch = dentistOrderGroups.find(d => String(d._id ?? d.id) === String(drillDentistId));
+    if (groupMatch) return groupMatch;
+    const userMatch = users.find(u => String(u._id ?? u.id) === String(drillDentistId));
+    if (userMatch) return { ...userMatch, _id: userMatch._id ?? userMatch.id };
+    return { _id: drillDentistId, name: 'Dentist', clinicName: '' };
   }, [dentistSubView, drillDentistId, dentistOrderGroups, users]);
 
   const drillDentistPayments = React.useMemo(() => {
     if (dentistSubView !== 'payments' || !drillDentistId) return null;
-    return (
-      dentistPaymentGroups.find(d => String(d._id) === String(drillDentistId)) ||
-      users.find(u => String(u._id || u.id) === String(drillDentistId)) ||
-      { _id: drillDentistId, name: 'Dentist', clinicName: '' }
-    );
+    const groupMatch = dentistPaymentGroups.find(d => String(d._id ?? d.id) === String(drillDentistId));
+    if (groupMatch) return groupMatch;
+    const userMatch = users.find(u => String(u._id ?? u.id) === String(drillDentistId));
+    if (userMatch) return { ...userMatch, _id: userMatch._id ?? userMatch.id };
+    return { _id: drillDentistId, name: 'Dentist', clinicName: '' };
   }, [dentistSubView, drillDentistId, dentistPaymentGroups, users]);
 
   const filteredOrders = (allOrders || []).filter(o => {
-    if (drillDentistOrders && String(o.owner?._id || o.ownerId) !== String(drillDentistOrders._id)) return false;
+    if (drillDentistOrders && String(o.owner?._id ?? o.ownerId) !== String(drillDentistOrders._id)) return false;
     if (orderFilter !== 'all' && o.status !== orderFilter) return false;
     const q = orderSearch.trim().toLowerCase();
     if (q) {
@@ -850,8 +835,8 @@ const MobileAdminDashboard = () => {
     if (!drillDentistPayments) return [];
     const q = paySearch.trim().toLowerCase();
     return (paymentData.payments || []).filter(p => {
-      const id = p.ownerId || p.owner?._id;
-      if (id !== drillDentistPayments._id) return false;
+      const id = p.ownerId ?? p.owner?._id;
+      if (String(id) !== String(drillDentistPayments._id)) return false;
       if (payFilterStatus !== 'all' && p.paymentStatus !== payFilterStatus) return false;
       if (payFilterMode !== 'all' && p.paymentMode !== payFilterMode) return false;
       if (payFilterMonth !== 'all') {
@@ -871,20 +856,26 @@ const MobileAdminDashboard = () => {
   }, [paymentData.payments, drillDentistPayments, payFilterStatus, payFilterMode, payFilterMonth, paySearch]);
 
   const handleLogoOverview = () => {
-    setDentistSubView(null, { replace: true });
-    setDrillDentistId(null, { replace: true });
-    setStaffSubView(null, { replace: true });
-    setSettingsSubView(null, { replace: true });
     setSelectedPaymentIds([]);
-    setAdminView('dentists');
+    navigateUrlParams({
+      view: 'dentists',
+      sub: null,
+      dentist: null,
+      tab: null,
+      staffSub: null,
+      settingsSub: null,
+    });
   };
 
   const handleAvatarSettings = () => {
-    setDentistSubView(null, { replace: true });
-    setDrillDentistId(null, { replace: true });
-    setStaffSubView(null, { replace: true });
-    setSettingsSubView(null, { replace: true });
-    setAdminView('settings');
+    navigateUrlParams({
+      view: 'settings',
+      sub: null,
+      dentist: null,
+      tab: null,
+      staffSub: null,
+      settingsSub: null,
+    });
     fetchStats();
     fetchPayments();
   };
@@ -934,8 +925,14 @@ const MobileAdminDashboard = () => {
         <button
           type="button"
           onClick={() => {
-            setAdminView('settings');
-            setSettingsSubView('maintenance');
+            navigateUrlParams({
+              view: 'settings',
+              settingsSub: 'maintenance',
+              sub: null,
+              dentist: null,
+              tab: null,
+              staffSub: null,
+            });
           }}
           style={{
             margin: '8px 16px',
@@ -975,7 +972,7 @@ const MobileAdminDashboard = () => {
                 <strong>New Registration</strong>
                 <span>{notif.name} &lt;{notif.email}&gt; is awaiting approval.</span>
               </div>
-              <button className="ma-notif-close"
+              <button type="button" className="ma-notif-close"
                 onClick={() => setLiveNotifs(prev => prev.filter(n => n.id !== notif.id))}>
                 {Ico.x(12)}
               </button>
@@ -988,7 +985,7 @@ const MobileAdminDashboard = () => {
       {error && (
         <div className="ma-error-banner">
           <span>{error}</span>
-          <button onClick={() => { fetchStats(); fetchUsers(); }}>Retry</button>
+          <button type="button" onClick={() => { fetchStats(); fetchUsers(); }}>Retry</button>
         </div>
       )}
 
@@ -1006,9 +1003,14 @@ const MobileAdminDashboard = () => {
               badge={stats.pending > 0 ? stats.pending : undefined}
               icon={Ico.clockS ? Ico.clockS(22) : Ico.clock(22)}
               onClick={() => {
-                setDrillDentistId(null, { replace: true });
-                setActiveTab('pending', { replace: true });
-                setDentistSubView('users');
+                navigateUrlParams({
+                  view: 'dentists',
+                  sub: 'users',
+                  tab: 'pending',
+                  dentist: null,
+                  staffSub: null,
+                  settingsSub: null,
+                });
               }}
             />
             {[
@@ -1022,8 +1024,14 @@ const MobileAdminDashboard = () => {
                 desc={card.desc}
                 icon={card.iconFn()}
                 onClick={() => {
-                  setDrillDentistId(null, { replace: true });
-                  setDentistSubView(card.key);
+                  navigateUrlParams({
+                    view: 'dentists',
+                    sub: card.key,
+                    tab: card.key === 'users' ? 'all' : null,
+                    dentist: null,
+                    staffSub: null,
+                    settingsSub: null,
+                  });
                   if (card.key === 'orders') fetchAllOrders();
                   if (card.key === 'payments') fetchPaymentsRef.current?.();
                 }}
@@ -1038,7 +1046,7 @@ const MobileAdminDashboard = () => {
           <SubViewHeader
             title="Registered Dentists"
             count={statsLoaded || users.length > 0 ? (stats.total || users.length) : undefined}
-            onBack={() => setDentistSubView(null)}
+            onBack={() => navigateUrlParams({ sub: null, tab: null, dentist: null })}
             backLabel="Back to Dentists"
             style={{ padding: '12px 16px 0', marginBottom: '12px' }}
           />
@@ -1067,7 +1075,7 @@ const MobileAdminDashboard = () => {
               layoutId="dentist-filter-pill"
             />
             <div className="ma-sort-wrap">
-              <select value={sortOrder} onChange={e => setSortOrder(e.target.value)} className="ma-sort-select">
+              <select aria-label="Sort dentists" value={sortOrder} onChange={e => setSortOrder(e.target.value)} className="ma-sort-select">
                 <option value="desc">Newest First</option>
                 <option value="asc">Oldest First</option>
               </select>
@@ -1180,7 +1188,7 @@ const MobileAdminDashboard = () => {
               <SubViewHeader
                 title={formatDoctorName(drillDentistOrders.name)}
                 subtitle={drillDentistOrders.clinicName || undefined}
-                onBack={() => { setDrillDentistId(null); setOrderFilter('all'); setOrderSearch(''); }}
+                onBack={() => { navigateUrlParams({ dentist: null }); setOrderFilter('all'); setOrderSearch(''); }}
                 backLabel="Back to Lab Orders"
                 style={{ padding: '12px 16px 0', marginBottom: '12px' }}
               />
@@ -1219,13 +1227,15 @@ const MobileAdminDashboard = () => {
                   <EmptyState
                     variant="orders"
                     message={orderSearch.trim() ? 'No matching orders found' : 'No orders found for this dentist'}
-                    subtext={orderSearch.trim() ? 'Try clearing or adjusting your search.' : 'Orders will appear here once the dentist submits a lab case.'}
+                    subtext={orderSearch.trim() ? 'Try clearing or adjusting your search.' : 'Orders will appear here once the lab logs a prescription case.'}
                   />
                 ) : (
                   <div className="ma-order-list">
-                    {filteredOrders.map(o => (
+                    {filteredOrders.map(o => {
+                      const orderKey = o.id || o._id || o.caseId;
+                      return (
                       <div
-                        key={o._id}
+                        key={orderKey}
                         className="ma-card"
                         role="button"
                         tabIndex={0}
@@ -1264,7 +1274,8 @@ const MobileAdminDashboard = () => {
                           }) : '—'}
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
                 <div style={{ height: 24 }} />
@@ -1276,7 +1287,7 @@ const MobileAdminDashboard = () => {
               <SubViewHeader
                 title="Lab Orders"
                 count={dentistOrderGroups.length}
-                onBack={() => { setDentistSubView(null); setOrderSearch(''); }}
+                onBack={() => { navigateUrlParams({ sub: null, dentist: null }); setOrderSearch(''); }}
                 backLabel="Back to Dentist Management"
                 style={{ padding: '12px 16px 0', marginBottom: '12px' }}
               />
@@ -1370,7 +1381,7 @@ const MobileAdminDashboard = () => {
             subtitle={drillDentistPayments?.clinicName || undefined}
             onBack={() => {
               if (drillDentistPayments) {
-                setDrillDentistId(null);
+                navigateUrlParams({ dentist: null });
                 setSelectedPaymentIds([]);
                 setPayFilterStatus('all');
                 setPayFilterMode('all');
@@ -1378,7 +1389,7 @@ const MobileAdminDashboard = () => {
                 setPaySearch('');
                 setPayFiltersOpen(false);
               } else {
-                setDentistSubView(null);
+                navigateUrlParams({ sub: null, dentist: null });
                 setPaySearch('');
               }
             }}
@@ -1387,14 +1398,10 @@ const MobileAdminDashboard = () => {
               <select
                 id="ma-dentist-filter-select"
                 aria-label="Filter by dentist"
-                value={drillDentistPayments ? (drillDentistPayments._id || drillDentistPayments.id) : 'all'}
+                value={drillDentistPayments ? String(drillDentistPayments._id ?? drillDentistPayments.id) : 'all'}
                 onChange={(e) => {
                   const val = e.target.value;
-                  if (val === 'all') {
-                    setDrillDentistId(null);
-                  } else {
-                    setDrillDentistId(val);
-                  }
+                  navigateUrlParams({ dentist: val === 'all' ? null : val });
                   setPaySearch('');
                   setSelectedPaymentIds([]);
                 }}
@@ -1412,7 +1419,7 @@ const MobileAdminDashboard = () => {
               >
                 <option value="all">All Dentists</option>
                 {users.filter(u => u.status === 'approved').map(u => (
-                  <option key={u._id || u.id} value={u._id || u.id}>
+                  <option key={u._id ?? u.id} value={u._id ?? u.id}>
                     {formatDoctorName(u.name)} {u.clinicName ? `(${u.clinicName})` : ''}
                   </option>
                 ))}
@@ -1481,7 +1488,7 @@ const MobileAdminDashboard = () => {
                     >
                       <input
                         type="checkbox"
-                        checked={filteredPaymentsForDrill.length > 0 && filteredPaymentsForDrill.every(p => selectedPaymentIds.includes(p._id))}
+                        checked={filteredPaymentsForDrill.length > 0 && filteredPaymentsForDrill.every(p => selectedPaymentIds.includes(p.id || p._id))}
                         onChange={toggleSelectAllPayments}
                         style={{ width: '18px', height: '18px', accentColor: '#1e5038', cursor: 'pointer' }}
                       />
@@ -1563,7 +1570,7 @@ const MobileAdminDashboard = () => {
                           <button
                             type="button"
                             onClick={() => {
-                              const pendingIds = filteredPaymentsForDrill.filter(p => p.paymentStatus !== 'Paid').map(p => p._id);
+                              const pendingIds = filteredPaymentsForDrill.filter(p => p.paymentStatus !== 'Paid').map(p => p.id || p._id);
                               setSelectedPaymentIds(prev => Array.from(new Set([...prev, ...pendingIds])));
                             }}
                             style={{
@@ -1584,7 +1591,7 @@ const MobileAdminDashboard = () => {
                           <button
                             type="button"
                             onClick={() => {
-                              const dentistId = drillDentistPayments._id || drillDentistPayments.id;
+                              const dentistId = drillDentistPayments._id ?? drillDentistPayments.id;
                               const url = `/invoice?unpaid=true&dentistId=${encodeURIComponent(dentistId)}${payFilterMonth !== 'all' ? `&month=${encodeURIComponent(payFilterMonth)}` : ''}`;
                               openInvoiceWindow(url);
                             }}
@@ -1651,9 +1658,12 @@ const MobileAdminDashboard = () => {
                   />
                 ) : (
                   <div className="ma-pay-list">
-                    {filteredPaymentsForDrill.map(p => (
+                    {filteredPaymentsForDrill.map(p => {
+                      const payId = p.id || p._id;
+                      const isSelected = selectedPaymentIds.includes(payId);
+                      return (
                       <div
-                        key={p._id}
+                        key={payId}
                         className="ma-card"
                         role="button"
                         tabIndex={0}
@@ -1661,8 +1671,8 @@ const MobileAdminDashboard = () => {
                         onKeyDown={handleCardKeyDown(() => setSelectedPayment(p))}
                         style={{
                           cursor: 'pointer',
-                          background: selectedPaymentIds.includes(p._id) ? '#edf5f0' : undefined,
-                          borderColor: selectedPaymentIds.includes(p._id) ? '#1e5038' : undefined,
+                          background: isSelected ? '#edf5f0' : undefined,
+                          borderColor: isSelected ? '#1e5038' : undefined,
                           transition: 'background 0.15s ease, border-color 0.15s ease',
                         }}
                       >
@@ -1676,8 +1686,8 @@ const MobileAdminDashboard = () => {
                             >
                               <input
                                 type="checkbox"
-                                checked={selectedPaymentIds.includes(p._id)}
-                                onChange={() => togglePaymentSelect(p._id)}
+                                checked={isSelected}
+                                onChange={() => togglePaymentSelect(payId)}
                                 style={{ width: '18px', height: '18px', accentColor: '#1e5038', cursor: 'pointer' }}
                               />
                             </label>
@@ -1711,8 +1721,8 @@ const MobileAdminDashboard = () => {
                               icon={Ico.history(16)}
                               title="Mark Pending"
                               ariaLabel="Mark Pending"
-                              onClick={() => handleRevertPayment(p._id)}
-                              disabled={actionLoading === p._id + '_payment'}
+                              onClick={() => handleRevertPayment(payId)}
+                              disabled={actionLoading === payId + '_payment'}
                               size="lg"
                               variant="secondary"
                             />
@@ -1731,15 +1741,16 @@ const MobileAdminDashboard = () => {
                               icon={Ico.bell(16)}
                               title="Send Payment Reminder"
                               ariaLabel="Send Payment Reminder"
-                              onClick={() => handleSendReminder(p._id)}
-                              disabled={actionLoading === p._id + '_remind'}
+                              onClick={() => handleSendReminder(payId)}
+                              disabled={actionLoading === payId + '_remind'}
                               size="lg"
                               variant="soft"
                             />
                           )}
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
                 <div style={{ height: 24 }} />
@@ -1749,7 +1760,7 @@ const MobileAdminDashboard = () => {
               <BatchFloatingBar
                 count={selectedPaymentIds.length}
                 totalAmount={filteredPaymentsForDrill
-                  .filter(p => selectedPaymentIds.includes(p._id))
+                  .filter(p => selectedPaymentIds.includes(p.id || p._id))
                   .reduce((s, p) => s + (Number(p.amount) || 0), 0)}
                 onDeselect={() => setSelectedPaymentIds([])}
                 onSettle={() => {
@@ -1914,7 +1925,7 @@ const MobileAdminDashboard = () => {
         <>
           <SubViewHeader
             title={STAFF_SUBVIEW_TITLES[staffSubView] || 'Staff Management'}
-            onBack={() => setStaffSubView(null)}
+            onBack={() => navigateUrlParams({ staffSub: null })}
             backLabel="Back to Staff Management"
             style={{ padding: '0 16px', marginBottom: '8px' }}
           />
@@ -1992,7 +2003,7 @@ const MobileAdminDashboard = () => {
             <SubViewHeader
               title={SETTINGS_SUBVIEW_TITLES[settingsSubView] || ''}
               subtitle="Settings & Analytics / Sub-view"
-              onBack={() => setSettingsSubView(null)}
+              onBack={() => navigateUrlParams({ settingsSub: null })}
               backLabel="Back to Settings"
             />
 
@@ -2070,6 +2081,7 @@ const MobileAdminDashboard = () => {
                     <div style={{ fontSize: '0.875rem', color: '#4a7060', marginTop: '4px' }}>Logged in as <strong style={{ color: '#1e5038' }}>{admin?.username || 'admin'}</strong></div>
                   </div>
                   <button
+                    type="button"
                     className="btn"
                     onClick={handleLogout}
                     style={{
@@ -2095,17 +2107,35 @@ const MobileAdminDashboard = () => {
         }))}
         activeKey={adminView}
         onChange={(key) => {
-          setDrillDentistId(null, { replace: true });
+          setSelectedPaymentIds([]);
           if (key === 'dentists') {
-            setDentistSubView(null, { replace: true });
-            setAdminView('dentists');
+            navigateUrlParams({
+              view: 'dentists',
+              sub: null,
+              dentist: null,
+              tab: null,
+              staffSub: null,
+              settingsSub: null,
+            });
           } else if (key === 'staff') {
-            setStaffSubView(null, { replace: true });
-            setAdminView('staff');
+            navigateUrlParams({
+              view: 'staff',
+              sub: null,
+              dentist: null,
+              tab: null,
+              staffSub: null,
+              settingsSub: null,
+            });
             fetchStaff();
           } else if (key === 'settings') {
-            setSettingsSubView(null, { replace: true });
-            setAdminView('settings');
+            navigateUrlParams({
+              view: 'settings',
+              sub: null,
+              dentist: null,
+              tab: null,
+              staffSub: null,
+              settingsSub: null,
+            });
           }
         }}
         layoutId="admin-nav-pill"
@@ -2122,10 +2152,11 @@ const MobileAdminDashboard = () => {
         subtitle={payModal ? `${payModal.caseId} · ${payModal.patientName || ''}${payModal.owner?.name ? ` (${formatDoctorName(payModal.owner.name)})` : ''}` : undefined}
         footer={
           <div className="ma-modal-actions" style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', width: '100%' }}>
-            <button className="ma-modal-btn-cancel" onClick={() => setPayModal(null)}>
+            <button type="button" className="ma-modal-btn-cancel" onClick={() => setPayModal(null)}>
               Cancel
             </button>
             <button
+              type="button"
               className="ma-modal-btn-confirm"
               onClick={handleRecordPayment}
               disabled={payFormSaving}
@@ -2157,8 +2188,9 @@ const MobileAdminDashboard = () => {
 
             {/* Amount */}
             <div className="ma-modal-field">
-              <label>Amount (₹)</label>
+              <label htmlFor="ma-pay-amount">Amount (₹)</label>
               <input
+                id="ma-pay-amount"
                 type="number"
                 min="0"
                 placeholder="e.g. 5000"
@@ -2170,8 +2202,9 @@ const MobileAdminDashboard = () => {
             {/* Conditional Mode Fields */}
             {payForm.mode === 'Cheque' && (
               <div className="ma-modal-field">
-                <label>Cheque Number *</label>
+                <label htmlFor="ma-pay-cheque">Cheque Number *</label>
                 <input
+                  id="ma-pay-cheque"
                   type="text"
                   placeholder="e.g. CHQ-650124"
                   value={payForm.referenceNumber}
@@ -2181,8 +2214,9 @@ const MobileAdminDashboard = () => {
             )}
             {payForm.mode === 'UPI' && (
               <div className="ma-modal-field">
-                <label>UPI Transaction ID / UTR *</label>
+                <label htmlFor="ma-pay-utr">UPI Transaction ID / UTR *</label>
                 <input
+                  id="ma-pay-utr"
                   type="text"
                   placeholder="e.g. 428190382910"
                   value={payForm.referenceNumber}
@@ -2192,8 +2226,9 @@ const MobileAdminDashboard = () => {
             )}
             {payForm.mode === 'Cash' && (
               <div className="ma-modal-field">
-                <label>Notes (optional)</label>
+                <label htmlFor="ma-pay-notes">Notes (optional)</label>
                 <input
+                  id="ma-pay-notes"
                   type="text"
                   placeholder="e.g. Received at reception"
                   value={payForm.notes}
@@ -2215,7 +2250,7 @@ const MobileAdminDashboard = () => {
         onClose={() => setBatchPayModalOpen(false)}
         selectedCount={selectedPaymentIds.length}
         totalAmount={filteredPaymentsForDrill
-          .filter(p => selectedPaymentIds.includes(p._id))
+          .filter(p => selectedPaymentIds.includes(p.id || p._id))
           .reduce((s, p) => s + (Number(p.amount) || 0), 0)}
         dentistName={drillDentistPayments?.name || ''}
         clinicName={drillDentistPayments?.clinicName || ''}

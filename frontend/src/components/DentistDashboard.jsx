@@ -346,9 +346,9 @@ const DentistDashboard = () => {
             <EmptyState
               compact
               variant="orders"
-              message="No lab orders submitted yet. Start your first case with Dentzy!"
-              action="+ Place First Order"
-              onAction={() => setActiveTab('orders')}
+              message="No lab orders logged yet. Contact pickup desk or share a digital scan via WhatsApp."
+              action="Request Pickup / WhatsApp Desk"
+              onAction={() => window.open('https://wa.me/919503668112', '_blank', 'noopener,noreferrer')}
             />
           )}
         </div>
@@ -391,7 +391,7 @@ const DentistDashboard = () => {
         <EmptyState
           variant="orders"
           message="No lab orders found"
-          subtext="Orders placed through your dashboard will appear here."
+          subtext="Cases logged from your clinic slips or WhatsApp scans will appear here."
         />
       ) : (
         <DentzyDataTable

@@ -5,7 +5,7 @@
  * Zero emojis. All SVG icons.
  */
 import Link from 'next/link';
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { ShieldCheck, Clock, Layers, Headphones, Send, Loader2, MapPin, Phone, Mail } from 'lucide-react';
 import { ThankYouAnimation } from '../../components/ui/thank-you-animation';
@@ -52,6 +52,58 @@ const MobileHome = () => {
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [statusMessage, setStatusMessage] = useState({ type: '', text: '' });
   const [hpWebsite, setHpWebsite] = useState('');
+  const aboutSectionRef = useRef(null);
+  const aboutVideoRef = useRef(null);
+  const productsSectionRef = useRef(null);
+  const productsVideoRef = useRef(null);
+  const [loadAboutVideo, setLoadAboutVideo] = useState(false);
+  const [loadProductsVideo, setLoadProductsVideo] = useState(false);
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') {
+      setLoadAboutVideo(true);
+      setLoadProductsVideo(true);
+      return undefined;
+    }
+
+    const targets = [
+      { el: aboutSectionRef.current, onVisible: () => setLoadAboutVideo(true) },
+      { el: productsSectionRef.current, onVisible: () => setLoadProductsVideo(true) },
+    ].filter((t) => t.el);
+
+    if (targets.length === 0) return undefined;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const match = targets.find((t) => t.el === entry.target);
+          if (match) {
+            match.onVisible();
+            observer.unobserve(entry.target);
+          }
+        }
+      },
+      { rootMargin: '250px' },
+    );
+
+    for (const t of targets) observer.observe(t.el);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (loadAboutVideo && aboutVideoRef.current) {
+      aboutVideoRef.current.load();
+      aboutVideoRef.current.play().catch(() => {});
+    }
+  }, [loadAboutVideo]);
+
+  useEffect(() => {
+    if (loadProductsVideo && productsVideoRef.current) {
+      productsVideoRef.current.load();
+      productsVideoRef.current.play().catch(() => {});
+    }
+  }, [loadProductsVideo]);
 
   const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -116,21 +168,23 @@ const MobileHome = () => {
 
         {/* 1. Hero Banner */}
         <section className="m-hero" id="home">
-          <img
-            className="m-hero__img"
-            src="/images/hero-mobile.webp"
-            alt="Dentzy dental laboratory precision craftsmanship"
-            width={768}
-            height={512}
-            decoding="async"
-          />
+          <video
+            className="m-hero__video"
+            autoPlay
+            loop
+            muted
+            playsInline
+            preload="metadata"
+            poster="/images/hero-mobile.webp"
+          >
+            <source src={HERO_MEDIA.videoSrc} type="video/mp4" />
+          </video>
           <div className="m-hero__overlay" />
           <div className="m-hero__text">
             <h1>
-              <span className="m-hero__line1">{HERO_MEDIA.line1}</span>
+              <span className="m-hero__line1 dentzy-brand--light">CRAF<span className="dentzy-t">T</span>ED WITH CARE</span>
               <span className="m-hero__line2">{HERO_MEDIA.line2}</span>
             </h1>
-            <Link href="/login" className="m-hero__cta">Doctor Portal Login</Link>
           </div>
         </section>
 
@@ -152,7 +206,7 @@ const MobileHome = () => {
             {SERVICES_DATA.map((s) => (
               <div key={s.key} className="m-service-card">
                 <div className="m-service-card__img">
-                  <img src={s.image} alt={s.title} loading="lazy" decoding="async" />
+                  <img src={s.image} alt={s.title} decoding="async" />
                 </div>
                 <div className="m-service-card__body">
                   <h3>{s.title}</h3>
@@ -203,14 +257,19 @@ const MobileHome = () => {
         </section>
 
         {/* 6. About Dentzy */}
-        <section className="m-about-section" id="about">
-          <img
-            className="m-about-img"
-            src="/images/about-mobile.webp"
-            alt="About Dentzy dental laboratory"
-            loading="lazy"
-            decoding="async"
-          />
+        <section className="m-about-section" id="about" ref={aboutSectionRef}>
+          <video
+            ref={aboutVideoRef}
+            className="m-about-video"
+            autoPlay
+            loop
+            muted
+            playsInline
+            preload="none"
+            poster="/images/about-mobile.webp"
+          >
+            {loadAboutVideo && <source src={HERO_MEDIA.aboutVideoSrc} type="video/mp4" />}
+          </video>
           <div className="m-about-overlay" />
           <div className="m-about-content">
             <h2>About <span className="dentzy-brand--light">DEN<span className="dentzy-t">T</span>ZY</span></h2>
@@ -265,17 +324,22 @@ const MobileHome = () => {
         </section>
 
         {/* 9. Products Intro */}
-        <section className="m-products-intro" id="products">
-          <img
-            className="m-products-img"
-            src="/images/products-mobile.webp"
-            alt="Dentzy dental restorations and products"
-            loading="lazy"
-            decoding="async"
-          />
+        <section className="m-products-intro" id="products" ref={productsSectionRef}>
+          <video
+            ref={productsVideoRef}
+            className="m-products-video"
+            autoPlay
+            loop
+            muted
+            playsInline
+            preload="none"
+            poster="/images/products-mobile.webp"
+          >
+            {loadProductsVideo && <source src={HERO_MEDIA.productsVideoSrc} type="video/mp4" />}
+          </video>
           <div className="m-products-overlay" />
           <div className="m-products-content">
-            <h2>Our PRODUCTS</h2>
+            <h2>Our <span className="dentzy-brand--light">PRODUC<span className="dentzy-t">T</span>S</span></h2>
             <p>Precision You Can Rely On</p>
           </div>
         </section>

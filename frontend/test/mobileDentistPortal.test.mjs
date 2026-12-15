@@ -8,14 +8,24 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const readSrc = (rel) => readFileSync(join(__dirname, '../src', rel), 'utf8');
 
 describe('Dentist Mobile Portal Truth, Search, Keys & Typography', () => {
-  it('removes false Place First Order and STL upload copy across dashboard, banner, and constants', () => {
+  it('removes false Place First Order and STL upload copy across dashboard, banner, landing copy, and constants', () => {
     const mob = readSrc('views/mobile/MobileDashboard.jsx');
+    const pc = readSrc('components/DentistDashboard.jsx');
     const banner = readSrc('components/common/DentistWelcomeBanner.jsx');
     const constants = readSrc('components/dashboard/shared/constants.js');
+    const landingContent = readSrc('data/landingContent.js');
+    const whyChoose = readSrc('components/WhyChoose.jsx');
 
     assert.doesNotMatch(mob, /\+ Place First Order/);
     assert.match(mob, /Request Pickup \/ WhatsApp Desk/);
     assert.match(mob, /https:\/\/wa\.me\/919503668112/);
+
+    assert.doesNotMatch(pc, /\+ Place First Order/);
+    assert.doesNotMatch(pc, /No lab orders submitted yet/);
+    assert.doesNotMatch(pc, /Orders placed through your dashboard/);
+    assert.match(pc, /No lab orders logged yet\. Contact pickup desk or share a digital scan via WhatsApp\./);
+    assert.match(pc, /Request Pickup \/ WhatsApp Desk/);
+    assert.match(pc, /https:\/\/wa\.me\/919503668112/);
 
     assert.doesNotMatch(banner, /STL files/i);
     assert.match(banner, /Send Prescription Slip or WhatsApp Scan/);
@@ -26,13 +36,20 @@ describe('Dentist Mobile Portal Truth, Search, Keys & Typography', () => {
       constants,
       /Physical slips collected at clinic pickup — share digital scans via WhatsApp Lab Desk/,
     );
+
+    assert.doesNotMatch(landingContent, /STL uploads/i);
+    assert.match(landingContent, /Digital \.stl scans via WhatsApp Lab Desk/);
+    assert.doesNotMatch(whyChoose, /STL uploads/i);
+    assert.match(whyChoose, /Digital \.stl scans via WhatsApp Lab Desk/);
   });
 
-  it('uses semantic button elements in DentistWelcomeBanner without directional border stripes', () => {
+  it('uses semantic button elements in DentistWelcomeBanner without directional border stripes or text-xs', () => {
     const banner = readSrc('components/common/DentistWelcomeBanner.jsx');
     assert.match(banner, /<button\b[^>]*type="button"/);
     assert.doesNotMatch(banner, /<div\b[^>]*onClick=/);
     assert.doesNotMatch(banner, /border-(?:l|t|r|b)-\d/);
+    assert.doesNotMatch(banner, /\btext-xs\b/);
+    assert.match(banner, /\btext-sm\b/);
   });
 
   it('adds Orders status filters, DentzyStatusPill on order cards, safe ID fallback keys, and debounced search', () => {

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useStaffAuth } from '../StaffAuthContext';
 import { useToast } from '../../context/ToastContext';
 import { Icons as Ico } from '../../components/common/DashboardIcons';
@@ -35,7 +35,7 @@ import {
 import PortalNavbar from '../../components/common/PortalNavbar';
 import PortalSidebar from '../../components/common/PortalSidebar';
 import MobileHeader from '../../components/mobile/MobileHeader';
-import useDashboardUrlState from '../../hooks/useDashboardUrlState';
+import useDashboardUrlState, { navigateUrlParams } from '../../hooks/useDashboardUrlState';
 import '../StaffDashboard.css';
 
 const ORDER_STAGES = [
@@ -69,9 +69,10 @@ export default function ReceptionistStaffDashboard() {
   const isMobile = useIsMobile();
   const apiBase = STAFF_API || '/api/staff';
 
-  const [rawActiveTab, setActiveTab] = useDashboardUrlState('tab', 'dentists'); // 'dentists' | 'payments' | 'profile'
+  const [rawActiveTab] = useDashboardUrlState('tab', 'dentists'); // 'dentists' | 'payments' | 'profile'
   const activeTab = ['dentists', 'payments', 'profile'].includes(rawActiveTab) ? rawActiveTab : 'dentists';
-  const [drillDentistId, setDrillDentistId] = useDashboardUrlState('dentist', null);
+  const [drillDentistId] = useDashboardUrlState('dentist', null);
+  const lastFetchedDrillRef = useRef('');
   const [profileResetTick, setProfileResetTick] = useState(0);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -191,37 +192,43 @@ export default function ReceptionistStaffDashboard() {
   // Sync dentist drill-down with URL history (supports mobile swipe-back & deep links)
   useEffect(() => {
     if (!drillDentistId) {
+      lastFetchedDrillRef.current = '';
       setSelectedDentist(null);
       setSelectedPayDentist(null);
       setSelectedPaymentIds([]);
       return;
     }
+    if (activeTab !== 'dentists' && activeTab !== 'payments') return;
+    const drillKey = `${activeTab}:${drillDentistId}`;
+    if (lastFetchedDrillRef.current === drillKey) return;
+    lastFetchedDrillRef.current = drillKey;
     if (activeTab === 'dentists') {
-      const currentId = selectedDentist ? String(selectedDentist._id || selectedDentist.id) : null;
-      if (currentId !== String(drillDentistId)) {
-        const found = dentists.find((d) => String(d._id || d.id) === String(drillDentistId));
-        if (found) setSelectedDentist(found);
-        fetchDentistDetail(drillDentistId);
-      }
+      fetchDentistDetail(drillDentistId);
     } else if (activeTab === 'payments') {
-      const currentId = selectedPayDentist ? String(selectedPayDentist._id || selectedPayDentist.id) : null;
-      if (currentId !== String(drillDentistId)) {
-        const found = dentists.find((d) => String(d._id || d.id) === String(drillDentistId));
-        if (found) setSelectedPayDentist(found);
-        fetchPayDentistDetail(drillDentistId);
-      }
+      fetchPayDentistDetail(drillDentistId);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, drillDentistId, fetchDentistDetail, fetchPayDentistDetail]);
+
+  // Hydrate selected dentist header from cached list without triggering duplicate detail fetches
+  useEffect(() => {
+    if (!drillDentistId) return;
+    const found = dentists.find((d) => String(d._id ?? d.id) === String(drillDentistId));
+    if (!found) return;
+    if (activeTab === 'dentists') {
+      setSelectedDentist((prev) => prev || found);
+    } else if (activeTab === 'payments') {
+      setSelectedPayDentist((prev) => prev || found);
+    }
   }, [activeTab, drillDentistId, dentists]);
 
   const switchTab = useCallback((nextTab) => {
-    setDrillDentistId(null, { replace: true });
+    lastFetchedDrillRef.current = '';
     setSelectedDentist(null);
     setSelectedPayDentist(null);
     setSelectedPaymentIds([]);
-    setActiveTab(nextTab);
+    navigateUrlParams({ tab: nextTab, dentist: null });
     if (nextTab === 'profile') setProfileResetTick((t) => t + 1);
-  }, [setActiveTab, setDrillDentistId]);
+  }, []);
 
   // ── Dentists Tab Filters ──────────────────────────────────────────────────
   const filteredDentists = useMemo(() => {
@@ -263,7 +270,7 @@ export default function ReceptionistStaffDashboard() {
   const dentistFinancialMap = useMemo(() => {
     const map = {};
     dentists.forEach((d) => {
-      const id = d._id || d.id;
+      const id = d._id ?? d.id;
       map[id] = {
         dentist: d,
         totalBilled: 0,
@@ -275,8 +282,8 @@ export default function ReceptionistStaffDashboard() {
     });
 
     allPayments.forEach((p) => {
-      const dentistId = p.ownerId || p.owner?._id || p.owner?.id;
-      if (dentistId && map[dentistId]) {
+      const dentistId = p.ownerId ?? p.owner?._id ?? p.owner?.id;
+      if (dentistId != null && map[dentistId]) {
         const amt = Number(p.amount) || 0;
         map[dentistId].totalBilled += amt;
         map[dentistId].totalCases += 1;
@@ -524,7 +531,7 @@ export default function ReceptionistStaffDashboard() {
   return (
     <div className="sd-shell">
       {/* ── Mobile Header (<768px) or Unified Desktop Navbar + Sidebar ── */}
-      {isMobile ? (
+      {isMobile === true ? (
         <MobileHeader
           title="Reception Desk"
           showLogin={false}
@@ -543,7 +550,7 @@ export default function ReceptionistStaffDashboard() {
             </button>
           }
         />
-      ) : (
+      ) : isMobile === false ? (
         <>
           {/* ── Unified Top Navbar ────────────────────────────────────────── */}
           <PortalNavbar
@@ -566,6 +573,12 @@ export default function ReceptionistStaffDashboard() {
             logoutId="receptionist-logout-btn"
           />
         </>
+      ) : (
+        <header
+          className="m-header"
+          style={{ minHeight: 'calc(56px + env(safe-area-inset-top, 0px))' }}
+          aria-hidden="true"
+        />
       )}
 
       {/* ── Main Content Area ─────────────────────────────────────────────── */}
@@ -624,9 +637,10 @@ export default function ReceptionistStaffDashboard() {
                           title={formatDoctorName(d.name, 'Unnamed Dentist')}
                           subtitle={[d.clinicName || 'Clinic Name Not Provided', d.phone, d.email].filter(Boolean).join(' · ')}
                           onClick={() => {
+                            lastFetchedDrillRef.current = `dentists:${dentistId}`;
                             setSelectedDentist(d);
                             fetchDentistDetail(dentistId);
-                            setDrillDentistId(dentistId);
+                            navigateUrlParams({ tab: 'dentists', dentist: dentistId });
                           }}
                           rightPills={d.activeOrders !== undefined ? <DentzyStatusPill type="orders" label={`${d.activeOrders} Active`} /> : null}
                         />
@@ -644,9 +658,10 @@ export default function ReceptionistStaffDashboard() {
                     .filter(Boolean)
                     .join(' · ')}
                   onBack={() => {
+                    lastFetchedDrillRef.current = '';
                     setSelectedDentist(null);
                     setDentistOrders([]);
-                    setDrillDentistId(null);
+                    navigateUrlParams({ dentist: null });
                   }}
                   backLabel="Back to Dentists List"
                   rightAction={
@@ -841,12 +856,13 @@ export default function ReceptionistStaffDashboard() {
                           title={formatDoctorName(d.name)}
                           subtitle={`${d.clinicName || 'Clinic Name Not Provided'} · ${item.totalCases} cases · Billed ${formatINR(item.totalBilled)}`}
                           onClick={() => {
+                            lastFetchedDrillRef.current = `payments:${dentistId}`;
                             setSelectedPayDentist(d);
                             fetchPayDentistDetail(dentistId);
                             setSelectedPaymentIds([]);
                             setPayMonthFilter('all');
                             setPayStatusFilter('all');
-                            setDrillDentistId(dentistId);
+                            navigateUrlParams({ tab: 'payments', dentist: dentistId });
                           }}
                           rightPills={
                             item.unpaidCount > 0 ? (
@@ -868,9 +884,10 @@ export default function ReceptionistStaffDashboard() {
                   title={formatDoctorName(selectedPayDentist.name)}
                   subtitle={[selectedPayDentist.clinicName, 'Statements & Ledger'].filter(Boolean).join(' · ')}
                   onBack={() => {
+                    lastFetchedDrillRef.current = '';
                     setSelectedPayDentist(null);
                     setSelectedPaymentIds([]);
-                    setDrillDentistId(null);
+                    navigateUrlParams({ dentist: null });
                   }}
                   backLabel="Back to Payments Overview"
                   style={{ marginBottom: '14px' }}

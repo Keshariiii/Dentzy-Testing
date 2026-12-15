@@ -45,7 +45,7 @@ export function DentistWelcomeBanner({
         </div>
       </div>
 
-      <p className="text-xs sm:text-sm text-[#4a7060] mb-3.5 leading-relaxed">
+      <p className="text-sm text-[#4a7060] mb-3.5 leading-relaxed">
         Your clinical account is active. Here is how to get started with Dentzy:
       </p>
 
@@ -58,15 +58,15 @@ export function DentistWelcomeBanner({
           style={{ textAlign: 'left', width: '100%' }}
           className={cn(stepBaseClass, onNavigateProfile && stepInteractiveClass)}
         >
-          <div className="flex items-center justify-center w-7 h-7 rounded-full bg-[#e8f5ee] text-[#1e5038] font-bold text-xs flex-shrink-0">
+          <div className="flex items-center justify-center w-7 h-7 rounded-full bg-[#e8f5ee] text-[#1e5038] font-bold text-sm flex-shrink-0">
             1
           </div>
           <div className="flex-1 min-w-0">
-            <div className="text-xs font-semibold text-[#1e2824] flex items-center gap-1">
+            <div className="text-sm font-semibold text-[#1e2824] flex items-center gap-1">
               <span>Complete Profile</span>
               {onNavigateProfile && <ArrowRight size={12} className="text-[#4a7060] flex-shrink-0" />}
             </div>
-            <div className="text-xs text-[#4a7060] leading-snug">Clinic & contact details</div>
+            <div className="text-sm text-[#4a7060] leading-snug">Clinic & contact details</div>
           </div>
         </button>
 
@@ -78,15 +78,15 @@ export function DentistWelcomeBanner({
           style={{ textAlign: 'left', width: '100%' }}
           className={cn(stepBaseClass, onNavigateOrders && stepInteractiveClass)}
         >
-          <div className="flex items-center justify-center w-7 h-7 rounded-full bg-[#e8f5ee] text-[#1e5038] font-bold text-xs flex-shrink-0">
+          <div className="flex items-center justify-center w-7 h-7 rounded-full bg-[#e8f5ee] text-[#1e5038] font-bold text-sm flex-shrink-0">
             2
           </div>
           <div className="flex-1 min-w-0">
-            <div className="text-xs font-semibold text-[#1e2824] flex items-center gap-1">
+            <div className="text-sm font-semibold text-[#1e2824] flex items-center gap-1">
               <span>Send Prescription Slip or WhatsApp Scan</span>
               {onNavigateOrders && <ArrowRight size={12} className="text-[#4a7060] flex-shrink-0" />}
             </div>
-            <div className="text-xs text-[#4a7060] leading-snug">
+            <div className="text-sm text-[#4a7060] leading-snug">
               Hand physical slips to pickup staff or WhatsApp .stl scans (+91 9503668112)
             </div>
           </div>
@@ -94,12 +94,12 @@ export function DentistWelcomeBanner({
 
         {/* Step 3 */}
         <div className={stepBaseClass}>
-          <div className="flex items-center justify-center w-7 h-7 rounded-full bg-[#e8f5ee] text-[#1e5038] font-bold text-xs flex-shrink-0">
+          <div className="flex items-center justify-center w-7 h-7 rounded-full bg-[#e8f5ee] text-[#1e5038] font-bold text-sm flex-shrink-0">
             3
           </div>
           <div className="flex-1 min-w-0">
-            <div className="text-xs font-semibold text-[#1e2824]">Track Production</div>
-            <div className="text-xs text-[#4a7060] leading-snug">Live QC & dispatch stages</div>
+            <div className="text-sm font-semibold text-[#1e2824]">Track Production</div>
+            <div className="text-sm text-[#4a7060] leading-snug">Live QC & dispatch stages</div>
           </div>
         </div>
       </div>

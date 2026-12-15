@@ -1,5 +1,35 @@
 'use client';
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+
+/**
+ * Atomically update multiple URL search parameters in a single history entry
+ * and notify all mounted useDashboardUrlState hooks via a popstate event.
+ *
+ * @param {Record<string, string | number | null | undefined>} [paramUpdates={}]
+ * @param {{ replace?: boolean }} [options={}]
+ */
+export function navigateUrlParams(paramUpdates = {}, { replace = false } = {}) {
+  if (typeof window === 'undefined') return;
+
+  try {
+    const url = new URL(window.location.href);
+    for (const [key, val] of Object.entries(paramUpdates)) {
+      if (val !== null && val !== undefined && val !== '') {
+        url.searchParams.set(key, String(val));
+      } else {
+        url.searchParams.delete(key);
+      }
+    }
+
+    const nextUrl = url.pathname + url.search;
+    if (nextUrl === window.location.pathname + window.location.search) return;
+
+    window.history[replace ? 'replaceState' : 'pushState'](window.history.state, '', nextUrl);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  } catch {
+    // Graceful fallback
+  }
+}
 
 /**
  * useDashboardUrlState
@@ -25,14 +55,11 @@ export function useDashboardUrlState(paramKey, defaultValue) {
   }, [paramKey, defaultValue]);
 
   const [value, setValue] = useState(defaultValue);
-  const isInitialMount = useRef(true);
 
   // Sync on mount
   useEffect(() => {
     const initial = getParamFromUrl();
-    if (initial !== value) {
-      setValue(initial);
-    }
+    setValue((prev) => (initial !== prev ? initial : prev));
   }, [getParamFromUrl]);
 
   // Listen to popstate (back/forward navigation)

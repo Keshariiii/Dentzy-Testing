@@ -370,7 +370,7 @@ export default function ProductionStaffView({ departmentName = 'Production', tit
   return (
     <div className="sd-shell dz-min-vh">
       {/* ── Mobile Header (<768px) or Unified Desktop Navbar + Sidebar ── */}
-      {isMobile ? (
+      {isMobile === true ? (
         <MobileHeader
           title={displayTitle}
           showLogin={false}
@@ -395,7 +395,7 @@ export default function ProductionStaffView({ departmentName = 'Production', tit
             </button>
           }
         />
-      ) : (
+      ) : isMobile === false ? (
         <>
           {/* ── Unified Top Navbar ────────────────────────────────────────── */}
           <PortalNavbar
@@ -418,6 +418,12 @@ export default function ProductionStaffView({ departmentName = 'Production', tit
             logoutId="production-logout-btn"
           />
         </>
+      ) : (
+        <header
+          className="m-header"
+          style={{ minHeight: 'calc(56px + env(safe-area-inset-top, 0px))' }}
+          aria-hidden="true"
+        />
       )}
 
       {/* ── Main Content Area ─────────────────────────────────────────────── */}

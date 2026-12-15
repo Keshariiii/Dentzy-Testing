@@ -10,20 +10,27 @@ const readSrc = (rel) => readFileSync(join(__dirname, '../src', rel), 'utf8');
 const EMOJI_RE = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
 
 describe('MobileHome Payload, Hierarchy, Contrast & Contact Form UX', () => {
-  it('swaps heavy .mp4 background videos for existing *-mobile.webp assets and adds Hero CTA', () => {
+  it('renders lazy IntersectionObserver background videos with WebP posters, removes Hero login CTA, and eagerly loads signature services', () => {
     const jsx = readSrc('views/mobile/MobileHome.jsx');
-    assert.doesNotMatch(jsx, /<video\b/);
-    assert.match(jsx, /\/images\/hero-mobile\.webp/);
-    assert.match(jsx, /\/images\/about-mobile\.webp/);
-    assert.match(jsx, /\/images\/products-mobile\.webp/);
-    assert.match(jsx, /className="m-hero__cta"/);
-    assert.match(jsx, /href="\/login"\s+className="m-hero__cta"/);
+    assert.match(jsx, /<video\b/);
+    assert.match(jsx, /poster="\/images\/hero-mobile\.webp"/);
+    assert.match(jsx, /poster="\/images\/about-mobile\.webp"/);
+    assert.match(jsx, /poster="\/images\/products-mobile\.webp"/);
+    assert.match(jsx, /IntersectionObserver/);
+    assert.match(jsx, /HERO_MEDIA\.videoSrc/);
+    assert.match(jsx, /HERO_MEDIA\.aboutVideoSrc/);
+    assert.match(jsx, /HERO_MEDIA\.productsVideoSrc/);
+    assert.doesNotMatch(jsx, /m-hero__cta/);
+    assert.doesNotMatch(jsx, /Doctor Portal Login/);
+    const servicesSection = jsx.match(/id="services"[\s\S]*?<\/section>/);
+    assert.ok(servicesSection, 'Services section should exist');
+    assert.doesNotMatch(servicesSection[0], /loading="lazy"/);
   });
 
-  it('fixes brand T contrast, removes skipped h4 headings, deduplicates partner heading, and deletes dead imports/CSS', () => {
+  it('restores high-contrast dentzy-brand--light T accents, removes skipped h4 headings, deduplicates partner heading, and cleans CSS', () => {
     const jsx = readSrc('views/mobile/MobileHome.jsx');
-    assert.doesNotMatch(jsx, /CRAF<span className="dentzy-t">T<\/span>ED/);
-    assert.doesNotMatch(jsx, /PRODUC<span[^>]*>T<\/span>S/);
+    assert.match(jsx, /<span className="m-hero__line1 dentzy-brand--light">CRAF<span className="dentzy-t">T<\/span>ED/);
+    assert.match(jsx, /<h2[^>]*>Our\s*<span className="dentzy-brand--light">PRODUC<span className="dentzy-t">T<\/span>S<\/span><\/h2>/);
     assert.doesNotMatch(jsx, /CONNEC<span[^>]*>T<\/span>/);
     assert.doesNotMatch(jsx, /className="m-accent"/);
     assert.match(jsx, /<h2[^>]*>About\s*<span className="dentzy-brand--light">DEN<span className="dentzy-t">T<\/span>ZY<\/span><\/h2>/);
@@ -41,11 +48,24 @@ describe('MobileHome Payload, Hierarchy, Contrast & Contact Form UX', () => {
     assert.doesNotMatch(css, /font-size:\s*0\.72rem/);
     assert.doesNotMatch(css, /font-size:\s*0\.(6\d*|7\d*|8[0-6]\d*)rem/);
     assert.doesNotMatch(css, /\.m-footer\b|\.m-quick-actions\b|\.m-bottom-spacer\b/);
+    assert.doesNotMatch(css, /\.m-hero__img\b|\.m-about-img\b|\.m-products-img\b/);
+    assert.match(css, /\.m-hero__video\s*\{[^}]*z-index:\s*0/);
+    assert.match(css, /\.m-about-video\s*\{[^}]*z-index:\s*0/);
+    assert.match(css, /\.m-products-video\s*\{[^}]*z-index:\s*0/);
     assert.doesNotMatch(css, /#94a3b8|#cbd5e1|#475569|#64748b/i);
     assert.doesNotMatch(css, /var\(--dz-color-text-(light|muted)/);
     assert.match(css, /\.m-hero\s*\{[^}]*min-height:\s*3[24]\dpx/);
-    assert.match(css, /\.m-hero__cta\s*\{[^}]*min-height:\s*44px/);
+    assert.doesNotMatch(css, /\.m-hero__cta/);
     assert.match(css, /\.m-cta-btn\s*\{[^}]*min-height:\s*44px/);
+    assert.match(css, /\.m-cta-btn:focus-visible/);
+    assert.match(css, /\.m-contact-card\s*\{[^}]*#e2ece6/);
+    assert.doesNotMatch(css, /\.m-contact-card\s*\{[^}]*#e2e8f0/i);
+    for (const sel of ['.m-hero__line1', '.m-section-title', '.m-about-content h2', '.m-smile-content h2', '.m-products-content h2']) {
+      assert.match(css, new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\{[^}]*text-wrap:\\s*balance'));
+    }
+    for (const sel of ['.m-intro-text', '.m-details-card p', '.m-catalog-body p']) {
+      assert.match(css, new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\{[^}]*text-wrap:\\s*pretty'));
+    }
     assert.doesNotMatch(css, /border-(left|top|right|bottom):\s*[2-9]px\s+solid/);
   });
 
@@ -78,6 +98,8 @@ describe('MobileHome Payload, Hierarchy, Contrast & Contact Form UX', () => {
   it('replaces mobile Footer QR code with tappable WhatsApp link, keeps desktop QR, and uses 767px breakpoint + 44px touch targets', () => {
     const footerJsx = readSrc('components/Footer.jsx');
     assert.match(footerJsx, /Chat on WhatsApp/);
+    assert.doesNotMatch(footerJsx, /\bMessageCircle\b/);
+    assert.match(footerJsx, /dz-footer__wa-cta"[\s\S]*?<svg\b[^>]*viewBox="0 0 24 24"/);
     assert.match(footerJsx, /dz-footer__qr-desktop/);
     assert.match(footerJsx, /dz-footer__wa-cta/);
     assert.match(footerJsx, /QRCode/);
@@ -93,5 +115,6 @@ describe('MobileHome Payload, Hierarchy, Contrast & Contact Form UX', () => {
     assert.match(footerCss, /@media\s*\(max-width:\s*767px\)[\s\S]*?\.dz-footer__qr-desktop\s*\{\s*display:\s*none;/);
     assert.match(footerCss, /@media\s*\(max-width:\s*767px\)[\s\S]*?\.dz-footer__wa-mobile\s*\{\s*display:\s*flex;/);
     assert.doesNotMatch(footerCss, /#94a3b8|#cbd5e1/i);
+    assert.match(footerCss, /\.dz-footer__disclaimer-item p\s*\{[^}]*text-wrap:\s*pretty/);
   });
 });

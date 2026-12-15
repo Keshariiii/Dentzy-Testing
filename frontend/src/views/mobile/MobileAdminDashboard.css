@@ -35,7 +35,7 @@
   gap: 10px;
   padding: 14px 16px;
   background: #fff;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.04);
+  border-bottom: 1px solid rgba(30, 40, 36, 0.04);
 }
 
 .ma-greeting-right {
@@ -229,7 +229,7 @@
   font-weight: 700;
   padding: 1px 6px;
   border-radius: 8px;
-  background: rgba(0, 0, 0, 0.08);
+  background: rgba(30, 40, 36, 0.08);
 }
 
 .ma-tab--active .ma-tab-count {
@@ -323,71 +323,12 @@
   margin-top: 3px;
 }
 
-/* ── Password Row ───────────────────────────── */
-.ma-uc-pw {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: #f8faf9;
-  margin-bottom: 10px;
-  color: #4a7060;
-  font-size: 0.75rem;
-}
-
-.ma-pw-value {
-  flex: 1;
-  font-family: var(--dz-font-family-mono, 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace);
-  font-size: 0.75rem;
-  color: var(--color-charcoal, var(--dz-color-charcoal));
-  letter-spacing: 0.05em;
-}
-
-.ma-pw-toggle {
-  border: none;
-  background: none;
-  color: #4a7060;
-  cursor: pointer;
-  padding: 2px;
-  min-width: 44px;
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* ── Action Buttons ─────────────────────────── */
-
-
-.ma-action-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 8px 14px;
-  min-height: 44px;
-  border: none;
-  border-radius: 10px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  cursor: pointer;
-  font-family: inherit;
-  transition: transform 0.15s, opacity 0.2s;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.ma-action-btn:active { transform: scale(0.95); }
-.ma-action-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-
-
-
 /* ── Spinner ────────────────────────────────── */
 .ma-btn-spinner {
   display: inline-block;
   width: 12px;
   height: 12px;
-  border: 2px solid rgba(0,0,0,0.15);
+  border: 2px solid rgba(30, 40, 36, 0.15);
   border-top-color: currentColor;
   border-radius: 50%;
   animation: spin 0.7s linear infinite;
@@ -432,7 +373,16 @@
 
 .ma-error-banner { margin: 0 16px 16px; padding: 12px; background: var(--dz-color-error-bg); color: var(--dz-color-error-text); border-radius: 12px; font-size: 0.8rem; display: flex; justify-content: space-between; align-items: center; }
 .ma-error-banner span { flex: 1; }
-.ma-error-banner button { background: none; border: none; color: var(--dz-color-error-text); font-weight: bold; cursor: pointer; padding: 4px 8px; }
+.ma-error-banner button {
+  background: none;
+  border: none;
+  color: var(--dz-color-error-text);
+  font-weight: bold;
+  cursor: pointer;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 10px 14px;
+}
 
 /* ── Inline card action buttons ────────────────── */
 .ma-card-actions {
@@ -440,7 +390,7 @@
   gap: 8px;
   margin-top: 12px;
   padding-top: 12px;
-  border-top: 1px solid rgba(0,0,0,0.06);
+  border-top: 1px solid rgba(30, 40, 36, 0.06);
 }
 
 .ma-card-action-btn {
@@ -577,26 +527,6 @@
   font-size: 0.72rem;
   color: #6b7280;
 }
-
-/* ── Status & Payment Pills ─────────────────────── */
-.ma-pill {
-  font-size: 0.7rem;
-  font-weight: 600;
-  padding: 3px 8px;
-  border-radius: 12px;
-  display: inline-flex;
-  align-items: center;
-  line-height: 1.2;
-}
-
-/* #54 — Standardized payment status colors */
-.ma-pill--status-completed { background: var(--dz-color-success-bg); color: var(--dz-color-success-text); }
-.ma-pill--status-in-progress { background: var(--dz-color-info-bg); color: var(--dz-color-info-text); }
-.ma-pill--status-pending { background: var(--dz-color-warning-bg); color: var(--dz-color-warning-text); }
-.ma-pill--status-cancelled { background: var(--dz-color-error-bg); color: var(--dz-color-error-text); }
-
-.ma-pill--pay-paid { background: var(--dz-color-success-bg); color: var(--dz-color-success-text); }
-.ma-pill--pay-pending { background: #fef9c3; color: #854d0e; }
 
 /* ── Specific Action Buttons ────────────────────── */
 .ma-action-pay {

@@ -199,7 +199,7 @@ export default function DeliveryStaffDashboard() {
   return (
     <div className="sd-shell">
       {/* ── Mobile Header (<768px) or Unified Desktop Navbar + Sidebar ── */}
-      {isMobile ? (
+      {isMobile === true ? (
         <MobileHeader
           title="Delivery & Logistics"
           showLogin={false}
@@ -224,7 +224,7 @@ export default function DeliveryStaffDashboard() {
             </button>
           }
         />
-      ) : (
+      ) : isMobile === false ? (
         <>
           {/* ── Unified Top Navbar ────────────────────────────────────────── */}
           <PortalNavbar
@@ -247,6 +247,12 @@ export default function DeliveryStaffDashboard() {
             logoutId="delivery-logout-btn"
           />
         </>
+      ) : (
+        <header
+          className="m-header"
+          style={{ minHeight: 'calc(56px + env(safe-area-inset-top, 0px))' }}
+          aria-hidden="true"
+        />
       )}
 
       {/* ── Main Content Area ─────────────────────────────────────────────── */}
