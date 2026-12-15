@@ -8,13 +8,12 @@ import { useRouter } from 'next/navigation';
 import React, { useState, useCallback } from 'react';
 import { getAuthUrl } from '../../api/client';
 const dentzyLogo = '/dentzy-logo-v2.png';
-import TwentyFirstIconButton from '../../components/ui/twentyfirst-icon-button';
 import TwentyFirstOtpBox from '../../components/ui/twentyfirst-otp-box';
 import { Icons as Ico } from '../../components/common/DashboardIcons';
 import './MobileLogin.css';
 import PasswordStrength from '../../components/ui/password-strength';
 import { EyeToggleIcon } from '../../components/ui/animated-state-icons';
-import { PASSWORD_RULES } from '../../utils/validation';
+import { EMAIL_REGEX, PASSWORD_RULES } from '../../utils/validation';
 import { useCountdown } from '../../hooks/useCountdown';
 
 const API_URL = getAuthUrl();
@@ -30,9 +29,10 @@ const MobileForgotPassword = () => {
   const [resetToken, setResetToken] = useState('');
   const { seconds: resendCooldown, start: startResendCooldown } = useCountdown(0);
 
-  const [password, setPassword]   = useState('');
-  const [confirm, setConfirm]     = useState('');
+  const [password, setPassword]         = useState('');
+  const [confirm, setConfirm]           = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm]   = useState(false);
 
   const [error, setError]     = useState('');
   const [infoMsg, setInfoMsg] = useState('');
@@ -54,8 +54,6 @@ const MobileForgotPassword = () => {
     });
   }, [siteKey]);
 
-
-
   // ── Step 1: Send OTP ──────────────────────────────────────────────────────
   const handleSendOtp = async (e) => {
     if (e) e.preventDefault();
@@ -63,7 +61,7 @@ const MobileForgotPassword = () => {
     setInfoMsg('');
 
     const cleanEmail = email.trim().toLowerCase();
-    if (!cleanEmail || !cleanEmail.includes('@') || !cleanEmail.includes('.')) {
+    if (!EMAIL_REGEX.test(cleanEmail)) {
       setError('Please enter a valid email address.');
       return;
     }
@@ -171,7 +169,6 @@ const MobileForgotPassword = () => {
         setError(data.message || 'Failed to update password.');
       } else {
         setStep(4);
-        setTimeout(() => router.push('/login'), 3500);
       }
     } catch {
       setError('Network error. Please check your connection.');
@@ -189,26 +186,32 @@ const MobileForgotPassword = () => {
         />
       )}
       {/* Back Button */}
-      <button className="m-auth-back-btn" onClick={() => router.push('/login')} aria-label="Back" title="Back">
+      <button
+        type="button"
+        className="m-auth-back-btn"
+        onClick={() => router.push('/login')}
+        aria-label="Back to sign in"
+        title="Back to sign in"
+      >
         {Ico.arrowLeft(20, 2.2)}
       </button>
 
-      <div className="m-auth-logo">
+      <Link href="/" className="m-auth-logo" aria-label="Go to Dentzy home page" title="Back to Home">
         <img src={dentzyLogo} alt="Dentzy" />
-      </div>
+      </Link>
 
       <div className="m-auth-card">
         {/* Step 4: Success */}
         {step === 4 ? (
           <div style={{ textAlign: 'center', padding: '10px 0' }}>
-            <div style={{ width: '56px', height: '56px', borderRadius: '50%', background: '#dcfce7', color: '#16a34a', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
+            <div style={{ width: '56px', height: '56px', borderRadius: '50%', background: '#dcfce7', color: '#166534', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
               {Ico.check(28, 2.5)}
             </div>
             <h1 className="m-auth-title">Password Updated!</h1>
             <p className="m-auth-subtitle" style={{ marginTop: '8px' }}>
-              Your password has been changed successfully. Redirecting you to sign in…
+              Your password has been changed successfully. You can sign in with your new password now.
             </p>
-            <button className="m-auth-submit" style={{ marginTop: '20px' }} onClick={() => router.push('/login')}>
+            <button type="button" className="m-auth-submit" style={{ marginTop: '20px' }} onClick={() => router.push('/login')}>
               Sign In Now
             </button>
           </div>
@@ -218,27 +221,32 @@ const MobileForgotPassword = () => {
             <h1 className="m-auth-title">Reset Password</h1>
             <p className="m-auth-subtitle">Enter your registered email to receive a 6-digit verification code</p>
 
-            {error && <div className="m-auth-error">{error}</div>}
+            {error && <div className="m-auth-error" role="alert">{error}</div>}
 
             <form onSubmit={handleSendOtp} noValidate>
               <div className="m-auth-input-group">
-                <label>Email Address</label>
+                <label htmlFor="m-fp-email">Email Address</label>
                 <input
+                  id="m-fp-email"
                   type="email"
+                  inputMode="email"
                   value={email}
                   onChange={(e) => { setEmail(e.target.value); setError(''); }}
                   placeholder="your@email.com"
                   autoComplete="email"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   autoFocus
                 />
               </div>
 
               <button type="submit" className="m-auth-submit" disabled={loading}>
-                {loading ? 'Sending Code…' : 'Send Verification Code →'}
+                {loading ? 'Sending Code…' : 'Send Verification Code'}
               </button>
             </form>
 
-            <div className="m-auth-links" style={{ justifyContent: 'center', marginTop: '16px' }}>
+            <div className="m-auth-links" style={{ justifyContent: 'center', marginTop: '12px' }}>
               <Link href="/login" className="m-auth-link">Back to Sign In</Link>
             </div>
           </>
@@ -251,12 +259,12 @@ const MobileForgotPassword = () => {
             </p>
 
             {infoMsg && (
-              <div style={{ background: '#dcfce7', color: '#166534', padding: '8px 12px', borderRadius: '8px', fontSize: '0.8rem', marginBottom: '14px', textAlign: 'center' }}>
+              <div style={{ background: '#dcfce7', color: '#166534', padding: '10px 12px', borderRadius: '10px', fontSize: '0.875rem', fontWeight: 500, marginBottom: '14px', textAlign: 'center' }}>
                 {infoMsg}
               </div>
             )}
 
-            {error && <div className="m-auth-error">{error}</div>}
+            {error && <div className="m-auth-error" role="alert">{error}</div>}
 
             <form onSubmit={handleVerifyOtp}>
               <TwentyFirstOtpBox
@@ -271,31 +279,24 @@ const MobileForgotPassword = () => {
               />
 
               <button type="submit" className="m-auth-submit" disabled={loading || otp.join('').length !== 6}>
-                {loading ? 'Verifying…' : 'Verify Code →'}
+                {loading ? 'Verifying…' : 'Verify Code'}
               </button>
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '14px', fontSize: '0.8rem' }}>
-                <TwentyFirstIconButton
-                  icon={Ico.arrowLeft(16)}
-                  title="Change Email / Back"
-                  ariaLabel="Change Email"
-                  onClick={() => { setStep(1); setError(''); }}
-                  size="md"
-                  variant="secondary"
-                />
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '12px' }}>
+                <button
+                  type="button"
+                  className="m-auth-inline-back"
+                  onClick={() => { setStep(1); setError(''); setInfoMsg(''); }}
+                >
+                  {Ico.arrowLeft(15, 2)}
+                  Change email
+                </button>
 
                 <button
                   type="button"
+                  className="m-auth-resend-btn"
                   disabled={resendCooldown > 0 || loading}
                   onClick={handleSendOtp}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: resendCooldown > 0 ? '#94a3b8' : '#1e5038',
-                    fontWeight: '600',
-                    cursor: resendCooldown > 0 ? 'default' : 'pointer',
-                    padding: 0,
-                  }}
                 >
                   {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend Code'}
                 </button>
@@ -308,46 +309,65 @@ const MobileForgotPassword = () => {
             <h1 className="m-auth-title">Set New Password</h1>
             <p className="m-auth-subtitle">Create a new password for {email}</p>
 
-            {error && <div className="m-auth-error">{error}</div>}
+            {error && <div className="m-auth-error" role="alert">{error}</div>}
 
             <form onSubmit={handleResetPassword} noValidate>
               <div className="m-auth-input-group">
-                <label>New Password</label>
-                <div style={{ position: 'relative' }}>
+                <label htmlFor="m-fp-password">New Password</label>
+                <div className="m-auth-pw-wrap">
                   <input
+                    id="m-fp-password"
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => { setPassword(e.target.value); setError(''); }}
                     placeholder="At least 8 characters"
                     autoComplete="new-password"
-                    style={{ paddingRight: '40px' }}
+                    autoCapitalize="none"
+                    spellCheck={false}
                     autoFocus
                   />
                   <button
                     type="button"
-                    onClick={() => setShowPassword(!showPassword)}
+                    className="m-pw-toggle"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => setShowPassword((v) => !v)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer' }}
+                    aria-pressed={showPassword}
                   >
-                    <EyeToggleIcon active={showPassword} size={18} color="#94a3b8" />
+                    <EyeToggleIcon active={showPassword} size={18} color="currentColor" />
                   </button>
                 </div>
                 {password.length > 0 && (
-                  <div className="mt-2 mb-3 bg-slate-50/80 p-3 rounded-xl border border-slate-200">
+                  <div className="mt-2 mb-3 p-3 rounded-xl border border-[#e2ece6] bg-[#f8faf9]">
                     <PasswordStrength value={password} rules={PASSWORD_RULES} />
                   </div>
                 )}
               </div>
 
               <div className="m-auth-input-group">
-                <label>Confirm Password</label>
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  value={confirm}
-                  onChange={(e) => { setConfirm(e.target.value); setError(''); }}
-                  placeholder="Re-enter new password"
-                  autoComplete="new-password"
-                />
+                <label htmlFor="m-fp-confirm">Confirm Password</label>
+                <div className="m-auth-pw-wrap">
+                  <input
+                    id="m-fp-confirm"
+                    type={showConfirm ? 'text' : 'password'}
+                    value={confirm}
+                    onChange={(e) => { setConfirm(e.target.value); setError(''); }}
+                    placeholder="Re-enter new password"
+                    autoComplete="new-password"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                  />
+                  <button
+                    type="button"
+                    className="m-pw-toggle"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => setShowConfirm((v) => !v)}
+                    aria-label={showConfirm ? 'Hide confirm password' : 'Show confirm password'}
+                    aria-pressed={showConfirm}
+                  >
+                    <EyeToggleIcon active={showConfirm} size={18} color="currentColor" />
+                  </button>
+                </div>
               </div>
 
               <button type="submit" className="m-auth-submit" disabled={loading}>

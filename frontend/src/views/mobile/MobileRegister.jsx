@@ -8,13 +8,11 @@ import Script from 'next/script';
 import { useRouter } from 'next/navigation';
 import React, { useState, useMemo, useCallback } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { getAuthUrl } from '../../api/client';
 import PasswordStrength from '../../components/ui/password-strength';
 import { EyeToggleIcon } from '../../components/ui/animated-state-icons';
-import TwentyFirstIconButton from '../../components/ui/twentyfirst-icon-button';
 import TwentyFirstOtpBox from '../../components/ui/twentyfirst-otp-box';
 import { Icons as Ico } from '../../components/common/DashboardIcons';
-import { PASSWORD_RULES } from '../../utils/validation';
+import { EMAIL_REGEX, PASSWORD_RULES, validatePassword } from '../../utils/validation';
 import { useCountdown } from '../../hooks/useCountdown';
 const dentzyLogo = '/dentzy-logo-v2.png';
 import './MobileLogin.css'; /* Shared mobile auth styles */
@@ -39,6 +37,7 @@ const MobileRegister = () => {
   const [pending, setPending]               = useState(null);
 
   const siteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
+  const hasGoogleClient = Boolean(process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID);
 
   const getRecaptchaToken = useCallback(async () => {
     if (!siteKey || typeof window === 'undefined' || !window.grecaptcha) return null;
@@ -54,23 +53,10 @@ const MobileRegister = () => {
     });
   }, [siteKey]);
 
-
-
-
-  const ruleResults = useMemo(
-    () => PASSWORD_RULES.map((r) => ({ ...r, passed: r.test(form.password) })),
+  const allRulesPassed = useMemo(
+    () => validatePassword(form.password).isValid,
     [form.password]
   );
-  const passedCount    = ruleResults.filter((r) => r.passed).length;
-  const allRulesPassed = passedCount === PASSWORD_RULES.length;
-
-  const strength = useMemo(() => {
-    if (passedCount === 0) return { label: '', color: '#e0e0e0', fill: 0 };
-    if (passedCount <= 2)  return { label: 'Weak',   color: '#e74c3c', fill: 0.33 };
-    if (passedCount <= 3)  return { label: 'Fair',   color: '#f39c12', fill: 0.55 };
-    if (passedCount === 4) return { label: 'Good',   color: '#708c80', fill: 0.78 };
-    return                        { label: 'Strong', color: '#27ae60', fill: 1 };
-  }, [passedCount]);
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -84,8 +70,12 @@ const MobileRegister = () => {
     setError('');
     setErrorAction(null);
 
-    if (!form.name || !form.email || !form.password) {
+    if (!form.name.trim() || !form.email.trim() || !form.password) {
       setError('Please fill in all fields.');
+      return;
+    }
+    if (!EMAIL_REGEX.test(form.email.trim())) {
+      setError('Please enter a valid email address.');
       return;
     }
     if (!allRulesPassed) {
@@ -134,15 +124,13 @@ const MobileRegister = () => {
     } finally { setLoading(false); }
   };
 
-
-
   // ── Step 3: Pending ─────────────────────────────────────────────────
   if (step === 3 || pending) {
     return (
       <div className="m-auth-page">
-        <div className="m-auth-logo">
+        <Link href="/" className="m-auth-logo" aria-label="Go to Dentzy home page" title="Back to Home">
           <img src={dentzyLogo} alt="Dentzy" />
-        </div>
+        </Link>
         <div className="m-auth-card" style={{ textAlign: 'center' }}>
           <div style={{
             display: 'inline-flex',
@@ -161,13 +149,13 @@ const MobileRegister = () => {
           <p className="m-auth-subtitle">
             Hi <strong>{pending?.name || form.name}</strong>, your registration is submitted!
           </p>
-          <p style={{ color: '#64748b', fontSize: '0.85rem', margin: '12px 0 20px' }}>
+          <p style={{ color: '#4a7060', fontSize: '0.875rem', lineHeight: 1.45, margin: '12px 0 20px' }}>
             Our admin will review your account and approve it shortly. You&apos;ll be notified by email.
           </p>
-          <div style={{ background: '#f0f7f3', borderRadius: '10px', padding: '10px', fontSize: '0.85rem', color: '#1e5038', fontWeight: 600, marginBottom: '20px' }}>
+          <div style={{ background: '#f0f7f3', borderRadius: '10px', padding: '10px', fontSize: '0.875rem', color: '#1e5038', fontWeight: 600, marginBottom: '20px' }}>
             {pending?.email || form.email}
           </div>
-          <Link href="/login" className="m-auth-submit" style={{ textDecoration: 'none', display: 'block', textAlign: 'center' }}>
+          <Link href="/login" className="m-auth-submit">
             Go to Login
           </Link>
         </div>
@@ -179,13 +167,19 @@ const MobileRegister = () => {
   if (step === 2) {
     return (
       <div className="m-auth-page">
-        <button className="m-auth-back-btn" onClick={() => { setStep(1); setError(''); }} aria-label="Back">
+        <button
+          type="button"
+          className="m-auth-back-btn"
+          onClick={() => { setStep(1); setError(''); }}
+          aria-label="Back to registration details"
+          title="Back to details"
+        >
           {Ico.arrowLeft(20, 2.2)}
         </button>
 
-        <div className="m-auth-logo">
+        <Link href="/" className="m-auth-logo" aria-label="Go to Dentzy home page" title="Back to Home">
           <img src={dentzyLogo} alt="Dentzy" />
-        </div>
+        </Link>
 
         <div className="m-auth-card">
           <h1 className="m-auth-title">Verify Email</h1>
@@ -193,7 +187,7 @@ const MobileRegister = () => {
             We sent a 6-digit code to <strong>{form.email}</strong>
           </p>
 
-          {error && <div className="m-auth-error">{error}</div>}
+          {error && <div className="m-auth-error" role="alert">{error}</div>}
 
           <form onSubmit={handleVerifyOtp}>
             <TwentyFirstOtpBox
@@ -211,17 +205,10 @@ const MobileRegister = () => {
               {loading ? 'Verifying…' : 'Verify & Create Account'}
             </button>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px', fontSize: '0.82rem' }}>
-              <TwentyFirstIconButton
-                icon={Ico.arrowLeft(16)}
-                title="Change Email / Back"
-                ariaLabel="Change Email"
-                onClick={() => { setStep(1); setError(''); }}
-                size="md"
-                variant="secondary"
-              />
+            <div style={{ display: 'flex', justifyContent: 'center', marginTop: '12px' }}>
               <button
                 type="button"
+                className="m-auth-resend-btn"
                 disabled={resendCooldown > 0 || loading}
                 onClick={async () => {
                   setError('');
@@ -236,13 +223,6 @@ const MobileRegister = () => {
                   } catch (err) {
                     setError(err.message || 'Failed to resend. Please go back and try again.');
                   } finally { setLoading(false); }
-                }}
-                style={{
-                  background: 'none', border: 'none',
-                  color: resendCooldown > 0 ? '#94a3b8' : '#1e5038',
-                  fontWeight: '600',
-                  cursor: resendCooldown > 0 ? 'default' : 'pointer',
-                  padding: 0,
                 }}
               >
                 {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend Code'}
@@ -264,25 +244,35 @@ const MobileRegister = () => {
         />
       )}
       {/* Back Arrow Button */}
-      <button className="m-auth-back-btn" onClick={() => router.push('/')} aria-label="Back" title="Back">
+      <button
+        type="button"
+        className="m-auth-back-btn"
+        onClick={() => router.push('/')}
+        aria-label="Back to home"
+        title="Back"
+      >
         {Ico.arrowLeft(20, 2.2)}
       </button>
 
-      <div className="m-auth-logo">
+      <Link href="/" className="m-auth-logo" aria-label="Go to Dentzy home page" title="Back to Home">
         <img src={dentzyLogo} alt="Dentzy" />
-      </div>
+      </Link>
 
       <div className="m-auth-card">
         <h1 className="m-auth-title">Create Account</h1>
         <p className="m-auth-subtitle">Register to access the Dentzy lab portal</p>
 
         {error && (
-          <div className="m-auth-error">
+          <div className="m-auth-error" role="alert">
             {error}
             {errorAction && (
-              <button className="m-auth-error-action" onClick={() => {
-                if (errorAction.type === 'link') router.push(errorAction.to);
-              }}>
+              <button
+                type="button"
+                className="m-auth-error-action"
+                onClick={() => {
+                  if (errorAction.type === 'link') router.push(errorAction.to);
+                }}
+              >
                 {errorAction.label}
               </button>
             )}
@@ -291,21 +281,40 @@ const MobileRegister = () => {
 
         <form onSubmit={handleSendOtp} noValidate>
           <div className="m-auth-input-group">
-            <label>Full Name</label>
-            <input type="text" name="name" value={form.name} onChange={handleChange}
-              placeholder="Dr. John Doe" autoComplete="name" />
+            <label htmlFor="m-reg-name">Full Name</label>
+            <input
+              id="m-reg-name"
+              type="text"
+              name="name"
+              value={form.name}
+              onChange={handleChange}
+              placeholder="Dr. John Doe"
+              autoComplete="name"
+            />
           </div>
 
           <div className="m-auth-input-group">
-            <label>Email</label>
-            <input type="email" name="email" value={form.email} onChange={handleChange}
-              placeholder="your@email.com" autoComplete="email" />
+            <label htmlFor="m-reg-email">Email</label>
+            <input
+              id="m-reg-email"
+              type="email"
+              inputMode="email"
+              name="email"
+              value={form.email}
+              onChange={handleChange}
+              placeholder="your@email.com"
+              autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+            />
           </div>
 
           <div className="m-auth-input-group">
-            <label>Password</label>
+            <label htmlFor="m-reg-password">Password</label>
             <div className="m-auth-pw-wrap">
               <input
+                id="m-reg-password"
                 type={showPassword ? 'text' : 'password'}
                 name="password"
                 value={form.password}
@@ -314,13 +323,16 @@ const MobileRegister = () => {
                 onBlur={() => setPwFocused(false)}
                 placeholder="Create a strong password"
                 autoComplete="new-password"
+                autoCapitalize="none"
+                spellCheck={false}
               />
               <button
                 type="button"
                 className="m-pw-toggle"
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={(e) => { e.preventDefault(); setShowPassword(v => !v); }}
+                onClick={(e) => { e.preventDefault(); setShowPassword((v) => !v); }}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
               >
                 <EyeToggleIcon active={showPassword} size={18} color="currentColor" />
               </button>
@@ -328,13 +340,13 @@ const MobileRegister = () => {
 
             {/* Password Strength Meter */}
             {(pwFocused || form.password) && form.password.length > 0 && (
-              <div className="mt-2 bg-slate-50/80 p-3 rounded-xl border border-slate-200">
+              <div className="mt-2 p-3 rounded-xl border border-[#e2ece6] bg-[#f8faf9]">
                 <PasswordStrength value={form.password} rules={PASSWORD_RULES} />
               </div>
             )}
           </div>
 
-          <p style={{ fontSize: '0.76rem', color: '#64748b', lineHeight: 1.45, margin: '4px 0 10px', textAlign: 'center' }}>
+          <p style={{ fontSize: '0.8125rem', color: '#4a7060', lineHeight: 1.45, margin: '4px 0 12px', textAlign: 'center' }}>
             By verifying your email and signing up, you confirm that you are a licensed dental practitioner and consent to clinic onboarding.
           </p>
 
@@ -342,22 +354,26 @@ const MobileRegister = () => {
             {loading ? 'Sending Code…' : 'Verify Email & Sign Up'}
           </button>
 
-          <div className="m-auth-divider">
-            <span>or</span>
-          </div>
+          {hasGoogleClient && (
+            <>
+              <div className="m-auth-divider">
+                <span>or</span>
+              </div>
 
-          <GoogleSignInButton
-            mode="signup"
-            onError={(msg) => setError(msg)}
-            onPending={(p) => {
-              setPending(p);
-              setStep(3);
-            }}
-          />
+              <GoogleSignInButton
+                mode="signup"
+                onError={(msg) => setError(msg)}
+                onPending={(p) => {
+                  setPending(p);
+                  setStep(3);
+                }}
+              />
+            </>
+          )}
         </form>
 
         <div className="m-auth-links" style={{ justifyContent: 'center' }}>
-          <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
+          <span style={{ fontSize: '0.875rem', color: '#4a7060' }}>
             Already have an account?{' '}
             <Link href="/login" className="m-auth-link">Sign In</Link>
           </span>
