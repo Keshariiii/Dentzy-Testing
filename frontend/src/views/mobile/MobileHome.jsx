@@ -175,6 +175,7 @@ const MobileHome = () => {
             playsInline
             preload="metadata"
             poster="/images/hero-mobile.webp"
+            aria-hidden="true"
           >
             <source src={HERO_MEDIA.videoSrc} type="video/mp4" />
           </video>
@@ -266,6 +267,7 @@ const MobileHome = () => {
             playsInline
             preload="none"
             poster="/images/about-mobile.webp"
+            aria-hidden="true"
           >
             {loadAboutVideo && <source src={HERO_MEDIA.aboutVideoSrc} type="video/mp4" />}
           </video>
@@ -333,6 +335,7 @@ const MobileHome = () => {
             playsInline
             preload="none"
             poster="/images/products-mobile.webp"
+            aria-hidden="true"
           >
             {loadProductsVideo && <source src={HERO_MEDIA.productsVideoSrc} type="video/mp4" />}
           </video>

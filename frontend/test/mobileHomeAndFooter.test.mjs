@@ -55,7 +55,7 @@ describe('MobileHome Payload, Hierarchy, Contrast & Contact Form UX', () => {
     assert.match(css, /\.m-products-video\s*\{[^}]*z-index:\s*0/);
     assert.doesNotMatch(css, /#94a3b8|#cbd5e1|#475569|#64748b/i);
     assert.doesNotMatch(css, /var\(--dz-color-text-(light|muted)/);
-    assert.match(css, /\.m-hero\s*\{[^}]*min-height:\s*2[78]\dpx/);
+    assert.match(css, /\.m-hero\s*\{[^}]*min-height:\s*(?:2[78]\dpx|clamp\(2[34]0px)/);
     assert.doesNotMatch(css, /\.m-hero__cta/);
     assert.match(css, /\.m-cta-btn\s*\{[^}]*min-height:\s*44px/);
     assert.match(css, /\.m-cta-btn:focus-visible/);

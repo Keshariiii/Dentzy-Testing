@@ -326,7 +326,7 @@
 @media (max-width: 767px) {
   .dz-footer__inner {
     grid-template-columns: 1fr;
-    padding: 28px 20px 20px;
+    padding: 28px max(20px, env(safe-area-inset-right, 0px)) 20px max(20px, env(safe-area-inset-left, 0px));
     gap: 24px;
     text-align: left;
   }
@@ -390,6 +390,10 @@
     align-items: flex-start;
   }
 
+  .dz-footer__wa-note {
+    text-wrap: pretty;
+  }
+
   .dz-footer__disclaimer-item {
     justify-content: flex-start;
     text-align: left;
@@ -404,10 +408,31 @@
     flex-direction: column;
     justify-content: center;
     text-align: center;
-    padding: 16px 20px calc(20px + env(safe-area-inset-bottom, 0px));
+    padding: 16px max(20px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px));
   }
 
   .dz-footer__copyright {
+    font-size: 0.875rem;
+    text-wrap: pretty;
+  }
+}
+
+/* Duo single & unfolded Z Fold inner */
+@media (min-width: 540px) and (max-width: 767px) {
+  .dz-footer__inner {
+    grid-template-columns: 1fr 1fr;
+    gap: 24px 32px;
+  }
+}
+
+/* Narrow cover screens (e.g. 280px Galaxy Z Fold cover) */
+@media (max-width: 340px) {
+  .dz-footer__links-list {
+    gap: 2px 12px;
+  }
+
+  .dz-footer__link {
+    white-space: normal;
     font-size: 0.875rem;
   }
 }
