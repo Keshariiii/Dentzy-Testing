@@ -25,13 +25,13 @@
 #why-choose,
 #contact,
 #contact-form {
-  scroll-margin-top: calc(64px + env(safe-area-inset-top, 0px));
+  scroll-margin-top: calc(var(--dz-mobile-header-height, 56px) + env(safe-area-inset-top, 0px));
 }
 
 /* ── Hero ───────────────────────────────────────────────────── */
 .m-hero {
   position: relative;
-  min-height: 340px;
+  min-height: 280px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -63,12 +63,13 @@
   align-items: center;
   justify-content: center;
   width: 100%;
-  padding: var(--dz-space-8, 32px) var(--dz-space-5, 20px);
+  padding: var(--dz-space-6, 24px) var(--dz-space-5, 20px);
   text-align: center;
 }
 
 .m-hero__text h1 {
   color: #ffffff;
+  font-size: 1.5rem;
   margin: 0;
   display: flex;
   flex-direction: column;
@@ -76,15 +77,15 @@
 }
 
 .m-hero__line1 {
-  font-size: 1.75rem;
+  font-size: 1.5rem;
   font-weight: 800;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   line-height: 1.15;
   text-wrap: balance;
 }
 
 .m-hero__line2 {
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   font-weight: 500;
   color: rgba(255, 255, 255, 0.92);
   letter-spacing: 0.08em;
@@ -92,7 +93,7 @@
 
 /* ── Shared Section Headings ────────────────────────────────── */
 .m-section-title {
-  font-size: 1.3125rem;
+  font-size: 1.1875rem;
   font-weight: 700;
   color: var(--dz-color-charcoal, #1e2824);
   line-height: 1.25;
@@ -102,7 +103,7 @@
 
 /* ── Intro ──────────────────────────────────────────────────── */
 .m-intro-section {
-  padding: var(--dz-space-6, 24px) var(--dz-space-4, 16px);
+  padding: var(--dz-space-5, 20px) var(--dz-space-4, 16px);
   background: var(--dz-color-bg-surface, #ffffff);
 }
 
@@ -112,24 +113,25 @@
 }
 
 .m-intro-text {
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   color: #374151;
-  line-height: 1.65;
+  line-height: 1.55;
   margin: 0;
   text-wrap: pretty;
 }
 
 /* ── Services Horizontal Scroll ─────────────────────────────── */
 .m-services-section {
-  padding: var(--dz-space-6, 24px) 0 var(--dz-space-4, 16px) var(--dz-space-4, 16px);
+  padding: var(--dz-space-5, 20px) 0 var(--dz-space-5, 20px) var(--dz-space-4, 16px);
   background: var(--dz-color-bg-page, #f0f5f2);
 }
 
 .m-services-scroll {
   display: flex;
+  align-items: stretch;
   gap: var(--dz-space-3, 12px);
   overflow-x: auto;
-  padding-bottom: var(--dz-space-2, 8px);
+  padding-bottom: var(--dz-space-1, 4px);
   padding-right: var(--dz-space-4, 16px);
   scroll-snap-type: x mandatory;
   -webkit-overflow-scrolling: touch;
@@ -141,7 +143,9 @@
 }
 
 .m-service-card {
-  flex: 0 0 240px;
+  flex: 0 0 228px;
+  display: flex;
+  flex-direction: column;
   border-radius: var(--dz-radius-lg, 14px);
   background: var(--dz-color-bg-surface, #ffffff);
   overflow: hidden;
@@ -150,8 +154,10 @@
 }
 
 .m-service-card__img {
-  height: 140px;
+  height: 128px;
+  flex-shrink: 0;
   overflow: hidden;
+  background: var(--dz-color-surface-tint, #eef6f2);
 }
 
 .m-service-card__img img {
@@ -161,11 +167,12 @@
 }
 
 .m-service-card__body {
-  padding: var(--dz-space-4, 16px);
+  padding: var(--dz-space-3, 12px);
+  flex: 1;
 }
 
 .m-service-card__body h3 {
-  font-size: 1rem;
+  font-size: 0.9375rem;
   font-weight: 700;
   margin: 0 0 var(--dz-space-1, 4px);
   color: var(--dz-color-charcoal, #1e2824);
@@ -177,11 +184,12 @@
   color: #374151;
   margin: 0;
   line-height: 1.5;
+  text-wrap: pretty;
 }
 
 /* ── Process ────────────────────────────────────────────────── */
 .m-process-section {
-  padding: var(--dz-space-6, 24px) var(--dz-space-4, 16px);
+  padding: var(--dz-space-5, 20px) var(--dz-space-4, 16px);
   background: var(--dz-color-bg-surface, #ffffff);
 }
 
@@ -189,37 +197,40 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--dz-space-2, 8px);
-  margin-bottom: var(--dz-space-5, 20px);
+  gap: var(--dz-space-3, 12px);
+  margin-bottom: var(--dz-space-4, 16px);
 }
 
 .m-process-step {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--dz-space-2, 8px);
+  gap: 6px;
 }
 
 .m-process-step__num {
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   border-radius: var(--dz-radius-full, 9999px);
   background: var(--dz-color-primary-accent, #1e5038);
   color: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   font-weight: 700;
 }
 
 .m-process-step__label {
   font-size: 0.875rem;
   font-weight: 600;
+  line-height: 1.2;
   color: var(--dz-color-charcoal, #1e2824);
 }
 
 .m-process-arrow {
+  display: flex;
+  align-items: center;
   color: var(--dz-color-primary-dark, #4a6a5a);
   margin-top: -22px;
 }
@@ -228,7 +239,7 @@
   display: flex;
   align-items: center;
   gap: var(--dz-space-4, 16px);
-  padding: var(--dz-space-4, 16px);
+  padding: var(--dz-space-3, 12px) var(--dz-space-4, 16px);
   border-radius: var(--dz-radius-lg, 14px);
   background: var(--dz-color-bg-surface-alt, #f8faf9);
   border: 1px solid var(--dz-color-border-mint, #e2ece6);
@@ -255,10 +266,11 @@
 
 .m-cuz-image {
   flex-shrink: 0;
-  width: 88px;
-  height: 88px;
+  width: 80px;
+  height: 80px;
   border-radius: var(--dz-radius-md, 10px);
   overflow: hidden;
+  background: var(--dz-color-surface-tint, #eef6f2);
 }
 
 .m-cuz-image img {
@@ -269,13 +281,13 @@
 
 /* ── CTA Banner ─────────────────────────────────────────────── */
 .m-cta-banner {
-  padding: 0 var(--dz-space-4, 16px) var(--dz-space-6, 24px);
+  padding: var(--dz-space-1, 4px) var(--dz-space-4, 16px) var(--dz-space-5, 20px);
   background: var(--dz-color-bg-surface, #ffffff);
 }
 
 .m-cta-inner {
   position: relative;
-  padding: var(--dz-space-8, 32px) var(--dz-space-5, 20px);
+  padding: var(--dz-space-6, 24px) var(--dz-space-5, 20px);
   border-radius: var(--dz-radius-lg, 14px);
   background: url('/images/dentist-cta.webp') center/cover no-repeat;
   text-align: center;
@@ -337,7 +349,7 @@
 /* ── About Dentzy ───────────────────────────────────────────── */
 .m-about-section {
   position: relative;
-  min-height: 220px;
+  min-height: 180px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -392,49 +404,49 @@
 
 /* ── About Details ──────────────────────────────────────────── */
 .m-details-section {
-  padding: var(--dz-space-6, 24px) var(--dz-space-4, 16px);
+  padding: var(--dz-space-5, 20px) var(--dz-space-4, 16px);
   background: var(--dz-color-bg-page, #f0f5f2);
 }
 
 .m-details-intro {
-  padding: var(--dz-space-4, 16px);
+  padding: var(--dz-space-3, 12px) var(--dz-space-4, 16px);
   border-radius: var(--dz-radius-lg, 14px);
   background: var(--dz-color-surface-tint, #eef6f2);
   border: 1px solid var(--dz-color-border-mint, #e2ece6);
-  margin-bottom: var(--dz-space-3, 12px);
+  margin-bottom: var(--dz-space-2, 8px);
 }
 
 .m-details-intro p {
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   color: #374151;
-  line-height: 1.65;
+  line-height: 1.55;
   margin: 0;
 }
 
 .m-details-cards {
   display: flex;
   flex-direction: column;
-  gap: var(--dz-space-3, 12px);
+  gap: var(--dz-space-2, 8px);
 }
 
 .m-details-card {
-  padding: var(--dz-space-4, 16px);
-  border-radius: var(--dz-radius-lg, 14px);
-  background: var(--dz-color-bg-surface, #ffffff);
-  border: 1px solid var(--dz-color-border-mint, #e2ece6);
+  padding: var(--dz-space-1, 4px);
+  border-radius: 0;
+  background: transparent;
+  border: none;
 }
 
 .m-details-card p {
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   color: #374151;
-  line-height: 1.65;
+  line-height: 1.55;
   margin: 0;
   text-wrap: pretty;
 }
 
 /* ── Perfect Smile ──────────────────────────────────────────── */
 .m-smile-section {
-  padding: var(--dz-space-6, 24px) var(--dz-space-4, 16px);
+  padding: var(--dz-space-5, 20px) var(--dz-space-4, 16px);
   display: flex;
   flex-direction: column;
   gap: var(--dz-space-4, 16px);
@@ -446,7 +458,7 @@
 }
 
 .m-smile-content h2 {
-  font-size: 1.3125rem;
+  font-size: 1.1875rem;
   font-weight: 800;
   color: var(--dz-color-charcoal, #1e2824);
   margin: 0 0 var(--dz-space-2, 8px);
@@ -455,10 +467,10 @@
 }
 
 .m-smile-sub {
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   color: #4a7060;
   margin: 0 0 var(--dz-space-3, 12px);
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .m-smile-brand {
@@ -466,7 +478,7 @@
 }
 
 .m-smile-brand span {
-  font-size: 1.5rem;
+  font-size: 1.375rem;
   font-weight: 900;
   letter-spacing: 0.08em;
 }
@@ -482,6 +494,7 @@
 .m-smile-img {
   border-radius: var(--dz-radius-lg, 14px);
   overflow: hidden;
+  background: var(--dz-color-surface-tint, #eef6f2);
   box-shadow: var(--dz-shadow-lg, 0 4px 12px rgba(30, 80, 56, 0.07));
 }
 
@@ -493,7 +506,7 @@
 /* ── Products Intro ─────────────────────────────────────────── */
 .m-products-intro {
   position: relative;
-  min-height: 200px;
+  min-height: 160px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -539,22 +552,22 @@
 }
 
 .m-products-content p {
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   color: rgba(255, 255, 255, 0.92);
   margin: 0;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 /* ── Products Catalog ───────────────────────────────────────── */
 .m-catalog-section {
-  padding: var(--dz-space-6, 24px) var(--dz-space-4, 16px);
+  padding: var(--dz-space-5, 20px) var(--dz-space-4, 16px);
   background: var(--dz-color-bg-page, #f0f5f2);
 }
 
 .m-catalog-list {
   display: flex;
   flex-direction: column;
-  gap: var(--dz-space-4, 16px);
+  gap: var(--dz-space-3, 12px);
 }
 
 .m-catalog-card {
@@ -565,8 +578,9 @@
 }
 
 .m-catalog-img {
-  height: 168px;
+  height: 144px;
   overflow: hidden;
+  background: var(--dz-color-surface-tint, #eef6f2);
 }
 
 .m-catalog-img img {
@@ -576,11 +590,11 @@
 }
 
 .m-catalog-body {
-  padding: var(--dz-space-4, 16px);
+  padding: var(--dz-space-3, 12px) var(--dz-space-4, 16px);
 }
 
 .m-catalog-body h3 {
-  font-size: 1rem;
+  font-size: 0.9375rem;
   font-weight: 700;
   margin: 0 0 var(--dz-space-2, 8px);
   color: var(--dz-color-charcoal, #1e2824);
@@ -590,14 +604,14 @@
 .m-catalog-body p {
   font-size: 0.875rem;
   color: #374151;
-  line-height: 1.6;
+  line-height: 1.55;
   margin: 0;
   text-wrap: pretty;
 }
 
 /* ── Why Section (Editorial Divider List) ───────────────────── */
 .m-why-section {
-  padding: var(--dz-space-6, 24px) var(--dz-space-4, 16px);
+  padding: var(--dz-space-5, 20px) var(--dz-space-4, 16px);
   background: var(--dz-color-bg-surface, #ffffff);
 }
 
@@ -612,7 +626,7 @@
   display: flex;
   align-items: center;
   gap: var(--dz-space-3, 12px);
-  padding: var(--dz-space-4, 16px) var(--dz-space-1, 4px);
+  padding: var(--dz-space-3, 12px) var(--dz-space-1, 4px);
   border-bottom: 1px solid var(--dz-color-border-light, #f0f2f1);
   text-align: left;
 }
@@ -622,8 +636,8 @@
 }
 
 .m-why-icon {
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   border-radius: var(--dz-radius-md, 10px);
   background: var(--dz-color-surface-tint, #eef6f2);
   display: flex;
@@ -640,7 +654,7 @@
 }
 
 .m-why-item h3 {
-  font-size: 1rem;
+  font-size: 0.9375rem;
   font-weight: 700;
   margin: 0;
   color: var(--dz-color-charcoal, #1e2824);
@@ -652,28 +666,30 @@
   color: #4a7060;
   margin: 0;
   line-height: 1.5;
+  text-wrap: pretty;
 }
 
 /* ── Future Services ────────────────────────────────────────── */
 .m-future-section {
-  padding: var(--dz-space-6, 24px) var(--dz-space-4, 16px);
+  padding: var(--dz-space-5, 20px) var(--dz-space-4, 16px);
   text-align: center;
   background: var(--dz-color-bg-page, #f0f5f2);
 }
 
 .m-future-text {
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   color: #4a7060;
   font-weight: 600;
   font-style: italic;
   margin: 0;
   line-height: 1.55;
+  text-wrap: pretty;
 }
 
 /* ── Connect With Us ────────────────────────────────────────── */
 .m-connect-section {
   position: relative;
-  padding: var(--dz-space-12, 48px) var(--dz-space-4, 16px);
+  padding: var(--dz-space-8, 32px) var(--dz-space-4, 16px);
   text-align: center;
   background: url('/images/connect-bg.webp') center/cover no-repeat;
   overflow: hidden;
@@ -710,71 +726,27 @@
   letter-spacing: 0.14em;
 }
 
-/* ── Contact Details & Form ─────────────────────────────────── */
+/* ── Contact Form ───────────────────────────────────────────── */
 .m-contact-form-section {
-  padding: var(--dz-space-6, 24px) var(--dz-space-4, 16px);
+  padding: var(--dz-space-5, 20px) var(--dz-space-4, 16px);
   background: var(--dz-color-bg-page, #f0f5f2);
   display: flex;
   flex-direction: column;
   gap: var(--dz-space-4, 16px);
 }
 
-.m-contact-info-card {
-  background: var(--dz-color-bg-surface, #ffffff);
-  border: 1px solid var(--dz-color-border-mint, #e2ece6);
-  border-radius: var(--dz-radius-lg, 14px);
-  padding: var(--dz-space-5, 20px);
-}
-
-.m-contact-info-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--dz-space-2, 8px);
-}
-
-.m-contact-info-row {
-  display: flex;
-  align-items: center;
-  gap: var(--dz-space-3, 12px);
-  font-size: 0.9375rem;
-  color: #374151;
-  line-height: 1.5;
-  min-height: 44px;
-}
-
-.m-contact-info-icon {
-  color: var(--dz-color-primary-accent, #1e5038);
-  flex-shrink: 0;
-}
-
-.m-contact-info-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  color: var(--dz-color-primary-accent, #1e5038);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.m-contact-info-link:hover {
-  text-decoration: underline;
-}
-
 .m-contact-card {
   background: var(--dz-color-bg-surface, #ffffff);
   border: 1px solid var(--dz-color-border-mint, #e2ece6);
   border-radius: var(--dz-radius-lg, 14px);
-  padding: var(--dz-space-6, 24px) var(--dz-space-5, 20px);
+  padding: var(--dz-space-5, 20px) var(--dz-space-4, 16px);
   position: relative;
 }
 
 .m-contact-form {
   display: flex;
   flex-direction: column;
-  gap: var(--dz-space-4, 16px);
+  gap: var(--dz-space-3, 12px);
 }
 
 .m-cf-field {
@@ -792,10 +764,10 @@
 .m-cf-row {
   display: grid;
   grid-template-columns: 1fr;
-  gap: var(--dz-space-4, 16px);
+  gap: var(--dz-space-3, 12px);
 }
 
-@media (min-width: 768px) {
+@media (min-width: 520px) {
   .m-cf-row {
     grid-template-columns: 1fr 1fr;
   }
@@ -832,7 +804,7 @@
 
 .m-cf-textarea {
   resize: vertical;
-  min-height: 104px;
+  min-height: 88px;
 }
 
 .m-cf-msg {

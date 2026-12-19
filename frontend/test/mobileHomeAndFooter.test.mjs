@@ -29,6 +29,7 @@ describe('MobileHome Payload, Hierarchy, Contrast & Contact Form UX', () => {
 
   it('restores high-contrast dentzy-brand--light T accents, removes skipped h4 headings, deduplicates partner heading, and cleans CSS', () => {
     const jsx = readSrc('views/mobile/MobileHome.jsx');
+    assert.match(jsx, /<h1[^>]*aria-label="CRAFTED WITH CARE, FOR PATIENTS WELFARE"/);
     assert.match(jsx, /<span className="m-hero__line1 dentzy-brand--light">CRAF<span className="dentzy-t">T<\/span>ED/);
     assert.match(jsx, /<h2[^>]*>Our\s*<span className="dentzy-brand--light">PRODUC<span className="dentzy-t">T<\/span>S<\/span><\/h2>/);
     assert.doesNotMatch(jsx, /CONNEC<span[^>]*>T<\/span>/);
@@ -54,7 +55,7 @@ describe('MobileHome Payload, Hierarchy, Contrast & Contact Form UX', () => {
     assert.match(css, /\.m-products-video\s*\{[^}]*z-index:\s*0/);
     assert.doesNotMatch(css, /#94a3b8|#cbd5e1|#475569|#64748b/i);
     assert.doesNotMatch(css, /var\(--dz-color-text-(light|muted)/);
-    assert.match(css, /\.m-hero\s*\{[^}]*min-height:\s*3[24]\dpx/);
+    assert.match(css, /\.m-hero\s*\{[^}]*min-height:\s*2[78]\dpx/);
     assert.doesNotMatch(css, /\.m-hero__cta/);
     assert.match(css, /\.m-cta-btn\s*\{[^}]*min-height:\s*44px/);
     assert.match(css, /\.m-cta-btn:focus-visible/);
@@ -85,7 +86,7 @@ describe('MobileHome Payload, Hierarchy, Contrast & Contact Form UX', () => {
     assert.match(jsx, /htmlFor="m-cf-message"/);
     assert.match(jsx, /id="m-cf-message"/);
     assert.match(jsx, />Send Message</);
-    assert.match(jsx, /CONTACT_INFO/);
+    assert.doesNotMatch(jsx, /m-contact-info-card|Reach Our Lab Desk/);
 
     const css = readSrc('views/mobile/MobileHome.css');
     assert.match(css, /\.m-cf-row\s*\{[^}]*grid-template-columns:\s*1fr/);

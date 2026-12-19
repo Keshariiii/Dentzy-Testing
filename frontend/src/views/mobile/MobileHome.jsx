@@ -7,7 +7,7 @@
 import Link from 'next/link';
 import React, { useState, useRef, useEffect } from 'react';
 import { AnimatePresence } from 'framer-motion';
-import { ShieldCheck, Clock, Layers, Headphones, Send, Loader2, MapPin, Phone, Mail } from 'lucide-react';
+import { ShieldCheck, Clock, Layers, Headphones, Send, Loader2 } from 'lucide-react';
 import { ThankYouAnimation } from '../../components/ui/thank-you-animation';
 import { getContactUrl } from '../../api/client';
 import MobileHeader from '../../components/mobile/MobileHeader';
@@ -24,7 +24,6 @@ import {
   ABOUT_DATA,
   PERFECT_SMILE_DATA,
   FUTURE_SERVICES,
-  CONTACT_INFO,
 } from '../../data/landingContent';
 
 /* ============================================================
@@ -181,7 +180,7 @@ const MobileHome = () => {
           </video>
           <div className="m-hero__overlay" />
           <div className="m-hero__text">
-            <h1>
+            <h1 aria-label="CRAFTED WITH CARE, FOR PATIENTS WELFARE">
               <span className="m-hero__line1 dentzy-brand--light">CRAF<span className="dentzy-t">T</span>ED WITH CARE</span>
               <span className="m-hero__line2">{HERO_MEDIA.line2}</span>
             </h1>
@@ -219,7 +218,7 @@ const MobileHome = () => {
 
         {/* 4. Process */}
         <section className="m-process-section">
-          <h2 className="m-section-title">
+          <h2 className="m-section-title" aria-label="The DENTZY Process">
             The <span className="dentzy-brand">DEN<span className="dentzy-t">T</span>ZY</span> Process
           </h2>
           <div className="m-process-steps">
@@ -239,11 +238,11 @@ const MobileHome = () => {
           </div>
           <div className="m-cuz-card">
             <div className="m-cuz-content">
-              <h3>BE A <span className="dentzy-brand">DEN<span className="dentzy-t">T</span>ZY</span> CUZ...</h3>
+              <h3 aria-label="BE A DENTZY CUZ...">BE A <span className="dentzy-brand">DEN<span className="dentzy-t">T</span>ZY</span> CUZ...</h3>
               <p>{PROCESS_COPY.cuzSubtitle}</p>
             </div>
             <div className="m-cuz-image">
-              <img src={PROCESS_COPY.cuzImage} alt={PROCESS_COPY.cuzAlt} loading="lazy" decoding="async" />
+              <img src={PROCESS_COPY.cuzImage} alt={PROCESS_COPY.cuzAlt} decoding="async" />
             </div>
           </div>
         </section>
@@ -272,7 +271,7 @@ const MobileHome = () => {
           </video>
           <div className="m-about-overlay" />
           <div className="m-about-content">
-            <h2>About <span className="dentzy-brand--light">DEN<span className="dentzy-t">T</span>ZY</span></h2>
+            <h2 aria-label="About DENTZY">About <span className="dentzy-brand--light">DEN<span className="dentzy-t">T</span>ZY</span></h2>
             <p>{ABOUT_DATA.bannerSubtitle}</p>
           </div>
         </section>
@@ -339,14 +338,14 @@ const MobileHome = () => {
           </video>
           <div className="m-products-overlay" />
           <div className="m-products-content">
-            <h2>Our <span className="dentzy-brand--light">PRODUC<span className="dentzy-t">T</span>S</span></h2>
+            <h2 aria-label="Our PRODUCTS">Our <span className="dentzy-brand--light">PRODUC<span className="dentzy-t">T</span>S</span></h2>
             <p>Precision You Can Rely On</p>
           </div>
         </section>
 
         {/* 10. Products Catalog (DentzyMakesUs) */}
         <section className="m-catalog-section">
-          <h2 className="m-section-title">This Is What Makes Us <span className="dentzy-brand">DEN<span className="dentzy-t">T</span>ZY</span></h2>
+          <h2 className="m-section-title" aria-label="This Is What Makes Us DENTZY">This Is What Makes Us <span className="dentzy-brand">DEN<span className="dentzy-t">T</span>ZY</span></h2>
           <div className="m-catalog-list">
             {PRODUCTS_DATA.map((p) => (
               <div key={p.key} className="m-catalog-card">
@@ -364,7 +363,7 @@ const MobileHome = () => {
 
         {/* 11. Why Dentzy */}
         <section className="m-why-section" id="why-choose">
-          <h2 className="m-section-title">Why Choose <span className="dentzy-brand">DEN<span className="dentzy-t">T</span>ZY</span>?</h2>
+          <h2 className="m-section-title" aria-label="Why Choose DENTZY?">Why Choose <span className="dentzy-brand">DEN<span className="dentzy-t">T</span>ZY</span>?</h2>
           <div className="m-why-list">
             {WHY_CHOOSE_DATA.map((w) => {
               const Icon = WHY_ICONS[w.key];
@@ -396,30 +395,8 @@ const MobileHome = () => {
           <p className="m-connect-sub">WITH US</p>
         </section>
 
-        {/* 14. Contact Details & Inquiry Form */}
+        {/* 14. Contact Inquiry Form */}
         <section className="m-contact-form-section" id="contact-form">
-          <div className="m-contact-info-card">
-            <h2 className="m-section-title">Reach Our Lab Desk</h2>
-            <ul className="m-contact-info-list">
-              <li className="m-contact-info-row">
-                <MapPin size={18} className="m-contact-info-icon" aria-hidden="true" />
-                <span>{CONTACT_INFO.fullAddress}</span>
-              </li>
-              <li className="m-contact-info-row">
-                <Phone size={18} className="m-contact-info-icon" aria-hidden="true" />
-                <a href={CONTACT_INFO.phoneHref} className="m-contact-info-link">{CONTACT_INFO.phone}</a>
-              </li>
-              <li className="m-contact-info-row">
-                <Mail size={18} className="m-contact-info-icon" aria-hidden="true" />
-                <a href={CONTACT_INFO.emailHref} className="m-contact-info-link">{CONTACT_INFO.email}</a>
-              </li>
-              <li className="m-contact-info-row">
-                <Clock size={18} className="m-contact-info-icon" aria-hidden="true" />
-                <span>{CONTACT_INFO.hours}</span>
-              </li>
-            </ul>
-          </div>
-
           <div className="m-contact-card">
             <AnimatePresence mode="wait">
               {!isSubmitted ? (
